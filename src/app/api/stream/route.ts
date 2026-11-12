@@ -1,5 +1,14 @@
 import { requireAuth } from "@/lib/auth";
-import { subscribe } from "@/lib/events";
+import { subscribe, type FabioEvent } from "@/lib/events";
+
+// Qui a le droit de recevoir quel événement : les impressions sont privées à leur
+// propriétaire (et au fabmanager), les alertes sont pour le fabmanager.
+function allowed(event: FabioEvent, member: { id: string; role: string }) {
+  if (member.role === "fabmanager") return true;
+  if (event.type === "print_job") return event.memberId === member.id;
+  if (event.type === "alert_created") return false;
+  return true;
+}
 
 // Flux SSE : pousse les changements d'état aux applis sans rechargement (M1).
 // Mobile : EventSource ne gère pas les en-têtes, utiliser une lib SSE compatible Bearer.
@@ -15,6 +24,7 @@ export async function GET(req: Request) {
       const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
       send("retry: 3000\n\n");
       const unsubscribe = subscribe((event) => {
+        if (!allowed(event, auth)) return;
         send(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
       });
       // Commentaire périodique pour garder la connexion ouverte (proxys, tunnel).

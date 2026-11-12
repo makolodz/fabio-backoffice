@@ -22,10 +22,22 @@ export type AlertCreatedEvent = {
   at: string;
 };
 
+// Réservé au membre propriétaire de l'impression et au fabmanager (voir /api/stream).
+export type PrintJobEvent = {
+  type: "print_job";
+  jobId: string;
+  memberId: string;
+  machineId: string;
+  status: "queued" | "printing" | "finished" | "failed" | "cancelled";
+  progressPct: number | null;
+  simulated: boolean;
+};
+
 export type FabioEvent =
   | MachineStateEvent
   | ReservationChangedEvent
-  | AlertCreatedEvent;
+  | AlertCreatedEvent
+  | PrintJobEvent;
 
 // Bus en mémoire : suffisant pour un seul processus Next (un seul serveur).
 // Si le back-office passe sur plusieurs instances, remplacer par LISTEN/NOTIFY.

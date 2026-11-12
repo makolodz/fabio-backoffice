@@ -3,6 +3,7 @@
 //   API_URL=http://localhost:3000 WORKER_API_TOKEN=... tsx scripts/simulate-worker.ts <commande>
 //
 //   machine <machineId> [free|running|fault]   état d'une machine
+//   print <jobId> <printing|finished|failed> [%]   avancement d'une impression
 //   measure <sensorId> <valeur> [unité]        mesure forcée ; comme le worker, compare au
 //                                              seuil et crée l'alerte en cas de dépassement
 import "dotenv/config";
@@ -31,6 +32,15 @@ async function main() {
       powerW: powerByState[state] ?? null,
       simulated: true,
     });
+  } else if (cmd === "print" && id && arg) {
+    // print <jobId> <printing|finished|failed> [pourcentage]
+    const pct = process.argv[5];
+    await post("/api/ingest/print-job", {
+      jobId: id,
+      status: arg,
+      progressPct: pct === undefined ? undefined : Number(pct),
+      simulated: true,
+    });
   } else if (cmd === "measure" && id && arg) {
     const value = Number(arg);
     await post("/api/ingest/measurement", { sensorId: id, value, unit, simulated: true });
@@ -43,7 +53,7 @@ async function main() {
       if (exceeded) await post("/api/ingest/alert", { thresholdId: t.id, value });
     }
   } else {
-    console.error("Usage : machine <machineId> [état] | measure <sensorId> <valeur> [unité]");
+    console.error("Usage : machine <machineId> [état] | print <jobId> <statut> [%] | measure <sensorId> <valeur> [unité]");
     process.exit(1);
   }
 }
