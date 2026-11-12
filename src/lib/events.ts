@@ -9,7 +9,12 @@ export type MachineStateEvent = {
   at: string;
 };
 
-export type FabioEvent = MachineStateEvent;
+export type ReservationChangedEvent = {
+  type: "reservation_changed";
+  machineId: string;
+};
+
+export type FabioEvent = MachineStateEvent | ReservationChangedEvent;
 
 // Bus en mémoire : suffisant pour un seul processus Next (un seul serveur).
 // Si le back-office passe sur plusieurs instances, remplacer par LISTEN/NOTIFY.

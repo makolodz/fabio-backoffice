@@ -1,0 +1,98 @@
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { jsonError, requireAuth } from "@/lib/auth";
+import { publish } from "@/lib/events";
+
+const createBody = z
+  .object({
+    machineId: z.uuid(),
+    startsAt: z.iso.datetime({ offset: true }),
+    endsAt: z.iso.datetime({ offset: true }),
+  })
+  .refine((d) => new Date(d.endsAt) > new Date(d.startsAt), {
+    message: "La fin doit être après le début",
+  });
+
+const listQuery = z.object({
+  machineId: z.uuid().optional(),
+  // Jour au format AAAA-MM-JJ (UTC).
+  day: z.iso.date().optional(),
+});
+
+// Liste des réservations confirmées.
+// Maker : voit les créneaux occupés (pour choisir) mais le nom n'est donné que pour les siens.
+// Fabmanager : voit le nom de chaque membre (M3).
+export async function GET(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth instanceof Response) return auth;
+  const q = listQuery.safeParse(
+    Object.fromEntries(new URL(req.url).searchParams),
+  );
+  if (!q.success) return jsonError(400, "Paramètres invalides");
+
+  const dayStart = q.data.day ? new Date(`${q.data.day}T00:00:00Z`) : undefined;
+  const dayEnd = dayStart ? new Date(dayStart.getTime() + 24 * 3600 * 1000) : undefined;
+
+  const rows = await prisma.reservation.findMany({
+    where: {
+      status: "confirmed",
+      machineId: q.data.machineId,
+      ...(dayStart && dayEnd
+        ? { startsAt: { lt: dayEnd }, endsAt: { gt: dayStart } }
+        : { endsAt: { gt: new Date() } }),
+    },
+    include: { member: { select: { displayName: true } } },
+    orderBy: { startsAt: "asc" },
+  });
+
+  const isManager = auth.role === "fabmanager";
+  return Response.json(
+    rows.map((r) => ({
+      id: r.id,
+      machineId: r.machineId,
+      startsAt: r.startsAt,
+      endsAt: r.endsAt,
+      mine: r.memberId === auth.id,
+      memberName: isManager || r.memberId === auth.id ? r.member.displayName : null,
+    })),
+  );
+}
+
+function isOverlapError(e: unknown): boolean {
+  const text = JSON.stringify(e, Object.getOwnPropertyNames(e as object));
+  return text.includes("reservation_no_overlap") || text.includes("23P01");
+}
+
+// Création d'une réservation par le membre connecté (M2).
+export async function POST(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth instanceof Response) return auth;
+  const parsed = createBody.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return jsonError(400, "Données invalides");
+  const { machineId, startsAt, endsAt } = parsed.data;
+
+  if (new Date(endsAt) <= new Date()) {
+    return jsonError(400, "Le créneau est dans le passé");
+  }
+  const machine = await prisma.machine.findUnique({ where: { id: machineId } });
+  if (!machine) return jsonError(404, "Machine inconnue");
+
+  try {
+    const created = await prisma.reservation.create({
+      data: {
+        machineId,
+        memberId: auth.id,
+        startsAt: new Date(startsAt),
+        endsAt: new Date(endsAt),
+      },
+    });
+    publish({ type: "reservation_changed", machineId });
+    return Response.json(created, { status: 201 });
+  } catch (e) {
+    // L'anti-chevauchement est garanti par la base (contrainte d'exclusion).
+    if (isOverlapError(e)) {
+      return jsonError(409, "Cette machine est déjà réservée sur ce créneau");
+    }
+    throw e;
+  }
+}
