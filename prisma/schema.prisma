@@ -1,0 +1,278 @@
+// Schéma initial Fabio (proposition de docs/donnees-mqtt.md, à ajuster).
+// Les contraintes non exprimables en Prisma (anti-chevauchement des
+// réservations, remote_start_allowed) sont ajoutées en SQL dans les migrations.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  maker
+  fabmanager
+}
+
+enum MemberStatus {
+  pending // inscription en attente de validation par le fabmanager
+  active
+  disabled
+}
+
+enum MachineKind {
+  printer3d
+  laser
+  cnc
+  autre
+}
+
+enum MachineStateValue {
+  free
+  running
+  fault
+  unknown
+}
+
+enum ReservationStatus {
+  confirmed
+  cancelled
+}
+
+enum PrintJobStatus {
+  queued
+  printing
+  finished
+  failed
+  cancelled
+}
+
+enum SensorKind {
+  power
+  pm
+  voc
+  temperature
+  presence
+}
+
+enum RelayAction {
+  on
+  off
+}
+
+enum RuleStatus {
+  draft
+  active
+  disabled
+}
+
+model Member {
+  id           String       @id @default(uuid()) @db.Uuid
+  email        String       @unique
+  displayName  String       @map("display_name")
+  passwordHash String       @map("password_hash")
+  role         Role         @default(maker)
+  status       MemberStatus @default(pending)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  reservations  Reservation[]
+  printJobs     PrintJob[]
+  rules         DictatedRule[]
+  notifications Notification[]
+  aiCalls       AiCall[]
+
+  @@map("member")
+}
+
+model Machine {
+  id                 String      @id @default(uuid()) @db.Uuid
+  name               String
+  kind               MachineKind
+  // Garde-fou : doit rester faux pour laser et CNC (CHECK en SQL + vérifié en code).
+  remoteStartAllowed Boolean     @default(false) @map("remote_start_allowed")
+
+  states       MachineState[]
+  reservations Reservation[]
+  printJobs    PrintJob[]
+  sensors      Sensor[]
+  relayEvents  RelayEvent[]
+
+  @@map("machine")
+}
+
+model MachineState {
+  id        String            @id @default(uuid()) @db.Uuid
+  machineId String            @map("machine_id") @db.Uuid
+  state     MachineStateValue
+  powerW    Decimal?          @map("power_w") @db.Decimal(10, 2)
+  at        DateTime          @default(now()) @db.Timestamptz
+
+  machine Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@index([machineId, at(sort: Desc)])
+  @@map("machine_state")
+}
+
+model Reservation {
+  id        String            @id @default(uuid()) @db.Uuid
+  machineId String            @map("machine_id") @db.Uuid
+  memberId  String            @map("member_id") @db.Uuid
+  startsAt  DateTime          @map("starts_at") @db.Timestamptz
+  endsAt    DateTime          @map("ends_at") @db.Timestamptz
+  status    ReservationStatus @default(confirmed)
+
+  machine  Machine   @relation(fields: [machineId], references: [id])
+  member   Member    @relation(fields: [memberId], references: [id])
+  printJob PrintJob?
+
+  @@index([machineId, startsAt])
+  @@map("reservation")
+}
+
+model PrintJob {
+  id            String         @id @default(uuid()) @db.Uuid
+  machineId     String         @map("machine_id") @db.Uuid
+  memberId      String         @map("member_id") @db.Uuid
+  reservationId String?        @unique @map("reservation_id") @db.Uuid
+  status        PrintJobStatus @default(queued)
+  progressPct   Decimal?       @map("progress_pct") @db.Decimal(5, 2)
+  // Vrai si l'avancement est simulé (honnêteté, signalé à l'écran).
+  simulated     Boolean        @default(false)
+  startedAt     DateTime?      @map("started_at") @db.Timestamptz
+  endedAt       DateTime?      @map("ended_at") @db.Timestamptz
+
+  machine     Machine      @relation(fields: [machineId], references: [id])
+  member      Member       @relation(fields: [memberId], references: [id])
+  reservation Reservation? @relation(fields: [reservationId], references: [id])
+
+  @@map("print_job")
+}
+
+model Sensor {
+  id        String     @id @default(uuid()) @db.Uuid
+  machineId String?    @map("machine_id") @db.Uuid
+  kind      SensorKind
+  mqttTopic String     @unique @map("mqtt_topic")
+
+  machine      Machine?         @relation(fields: [machineId], references: [id])
+  measurements Measurement[]
+  thresholds   AlertThreshold[]
+
+  @@map("sensor")
+}
+
+model Measurement {
+  id       BigInt   @id @default(autoincrement())
+  sensorId String   @map("sensor_id") @db.Uuid
+  value    Decimal  @db.Decimal(12, 3)
+  unit     String
+  at       DateTime @db.Timestamptz
+  // Vrai si la mesure vient d'un simulateur.
+  simulated Boolean @default(false)
+
+  sensor Sensor @relation(fields: [sensorId], references: [id], onDelete: Cascade)
+
+  @@index([sensorId, at(sort: Desc)])
+  @@map("measurement")
+}
+
+model AlertThreshold {
+  id         String  @id @default(uuid()) @db.Uuid
+  sensorId   String  @map("sensor_id") @db.Uuid
+  comparator String // "gt" ou "lt"
+  limitValue Decimal @map("limit_value") @db.Decimal(12, 3)
+
+  sensor Sensor  @relation(fields: [sensorId], references: [id], onDelete: Cascade)
+  alerts Alert[]
+
+  @@map("alert_threshold")
+}
+
+model Alert {
+  id             String    @id @default(uuid()) @db.Uuid
+  thresholdId    String    @map("threshold_id") @db.Uuid
+  value          Decimal   @db.Decimal(12, 3)
+  at             DateTime  @default(now()) @db.Timestamptz
+  acknowledgedAt DateTime? @map("acknowledged_at") @db.Timestamptz
+
+  threshold AlertThreshold @relation(fields: [thresholdId], references: [id])
+
+  @@index([at(sort: Desc)])
+  @@map("alert")
+}
+
+// Actions du relais, écrites par le worker (seul à commander le relais).
+model RelayEvent {
+  id        String      @id @default(uuid()) @db.Uuid
+  machineId String      @map("machine_id") @db.Uuid
+  action    RelayAction
+  reason    String // fin_impression, temperature, fabmanager
+  at        DateTime    @default(now()) @db.Timestamptz
+
+  machine Machine @relation(fields: [machineId], references: [id])
+
+  @@map("relay_event")
+}
+
+model DictatedRule {
+  id           String     @id @default(uuid()) @db.Uuid
+  memberId     String     @map("member_id") @db.Uuid
+  sourcePhrase String     @map("source_phrase")
+  rule         Json
+  status       RuleStatus @default(draft)
+
+  member        Member         @relation(fields: [memberId], references: [id])
+  notifications Notification[]
+
+  @@map("dictated_rule")
+}
+
+model Notification {
+  id       String    @id @default(uuid()) @db.Uuid
+  memberId String    @map("member_id") @db.Uuid
+  ruleId   String?   @map("rule_id") @db.Uuid
+  body     String
+  sentAt   DateTime  @default(now()) @map("sent_at") @db.Timestamptz
+
+  member Member        @relation(fields: [memberId], references: [id])
+  rule   DictatedRule? @relation(fields: [ruleId], references: [id])
+
+  @@map("notification")
+}
+
+model StockItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  label      String
+  quantity   Decimal  @db.Decimal(12, 3) // saisi à la main
+  alertBelow Decimal? @map("alert_below") @db.Decimal(12, 3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("stock_item")
+}
+
+// Journal des appels à l'API Claude (docs/securite.md).
+model AiCall {
+  id        String   @id @default(uuid()) @db.Uuid
+  memberId  String?  @map("member_id") @db.Uuid
+  kind      String // dictated_rule, evening_summary
+  input     String
+  output    String?
+  error     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  member Member? @relation(fields: [memberId], references: [id])
+
+  @@map("ai_call")
+}
+
+// Résumé du soir stocké (à valider dans docs/donnees-mqtt.md).
+model EveningSummary {
+  id          String   @id @default(uuid()) @db.Uuid
+  day         DateTime @db.Date
+  body        String
+  generatedAt DateTime @default(now()) @map("generated_at") @db.Timestamptz
+
+  @@map("evening_summary")
+}

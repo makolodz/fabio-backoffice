@@ -1,0 +1,15 @@
+# PostgreSQL pour le développement local uniquement.
+# Le mot de passe vient de l'environnement (pas de valeur dans git).
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: fabio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD}
+      POSTGRES_DB: fabio
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
