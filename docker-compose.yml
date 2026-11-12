@@ -2,7 +2,7 @@
 # Le mot de passe vient de l'environnement (pas de valeur dans git).
 services:
   db:
-    image: postgres:17
+    image: postgres:16-alpine
     environment:
       POSTGRES_USER: fabio
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD}
