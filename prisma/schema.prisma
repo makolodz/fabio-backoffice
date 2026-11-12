@@ -108,6 +108,8 @@ model MachineState {
   machineId String            @map("machine_id") @db.Uuid
   state     MachineStateValue
   powerW    Decimal?          @map("power_w") @db.Decimal(10, 2)
+  // Vrai si l'état vient d'un simulateur (honnêteté).
+  simulated Boolean           @default(false)
   at        DateTime          @default(now()) @db.Timestamptz
 
   machine Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
