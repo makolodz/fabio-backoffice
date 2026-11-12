@@ -1,30 +1,54 @@
-// Simule le worker : envoie des états de machines à l'API d'ingestion.
-// Tout est marqué `simulated: true`. Usage :
-//   API_URL=http://localhost:3000 WORKER_API_TOKEN=... pnpm tsx scripts/simulate-worker.ts <machineId> [free|running|fault]
+// Simule le worker : envoie des données à l'API d'ingestion, toutes marquées `simulated: true`.
+//
+//   API_URL=http://localhost:3000 WORKER_API_TOKEN=... tsx scripts/simulate-worker.ts <commande>
+//
+//   machine <machineId> [free|running|fault]   état d'une machine
+//   measure <sensorId> <valeur> [unité]        mesure forcée ; comme le worker, compare au
+//                                              seuil et crée l'alerte en cas de dépassement
 import "dotenv/config";
 
-const [machineId, state = "running"] = process.argv.slice(2);
-if (!machineId) {
-  console.error("Usage : simulate-worker.ts <machineId> [free|running|fault]");
-  process.exit(1);
-}
 const apiUrl = process.env.API_URL ?? "http://localhost:3000";
 const token = process.env.WORKER_API_TOKEN;
 if (!token) throw new Error("WORKER_API_TOKEN manquant");
 
+const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
 const powerByState: Record<string, number> = { free: 2, running: 180, fault: 0 };
 
-async function main() {
-const res = await fetch(`${apiUrl}/api/ingest/machine-state`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-  body: JSON.stringify({
-    machineId,
-    state,
-    powerW: powerByState[state] ?? null,
-    simulated: true,
-  }),
-});
-console.log(res.status, res.status === 204 ? "ok" : await res.text());
+async function post(path: string, body: unknown) {
+  const res = await fetch(`${apiUrl}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+  console.log(path, res.status, res.ok ? "ok" : await res.text());
+  return res;
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+
+async function main() {
+  const [cmd, id, arg, unit = "ug_m3"] = process.argv.slice(2);
+
+  if (cmd === "machine" && id) {
+    const state = arg ?? "running";
+    await post("/api/ingest/machine-state", {
+      machineId: id,
+      state,
+      powerW: powerByState[state] ?? null,
+      simulated: true,
+    });
+  } else if (cmd === "measure" && id && arg) {
+    const value = Number(arg);
+    await post("/api/ingest/measurement", { sensorId: id, value, unit, simulated: true });
+    const res = await fetch(`${apiUrl}/api/worker/thresholds`, { headers });
+    const { thresholds } = (await res.json()) as {
+      thresholds: { id: string; sensorId: string; comparator: string; limitValue: number }[];
+    };
+    for (const t of thresholds.filter((t) => t.sensorId === id)) {
+      const exceeded = t.comparator === "gt" ? value > t.limitValue : value < t.limitValue;
+      if (exceeded) await post("/api/ingest/alert", { thresholdId: t.id, value });
+    }
+  } else {
+    console.error("Usage : machine <machineId> [état] | measure <sensorId> <valeur> [unité]");
+    process.exit(1);
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
