@@ -82,6 +82,7 @@ model Member {
   rules         DictatedRule[]
   notifications Notification[]
   aiCalls       AiCall[]
+  sessions      Session[]
 
   @@map("member")
 }
@@ -275,4 +276,19 @@ model EveningSummary {
   generatedAt DateTime @default(now()) @map("generated_at") @db.Timestamptz
 
   @@map("evening_summary")
+}
+
+// Sessions d'authentification : jeton opaque, seul son hash est stocké.
+// Le web le porte en cookie httpOnly, le mobile en en-tête Authorization: Bearer.
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  memberId  String   @map("member_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
+  @@map("session")
 }
