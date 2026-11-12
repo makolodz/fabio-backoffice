@@ -3,6 +3,7 @@
 // Usage : pnpm tsx scripts/test-rule-schema.ts
 import assert from "node:assert/strict";
 import { validateModelOutput } from "../src/lib/ai/rule-schema";
+import { unverifiedNumbers } from "../src/lib/ai/numbers";
 
 const machines = new Set(["printer-1", "laser-1"]);
 const ok = (rule: unknown) => JSON.stringify({ status: "ok", rule });
@@ -86,6 +87,15 @@ check("texte libre rejeté", () => {
 check("type de déclencheur inconnu rejeté", () => {
   const r = validateModelOutput(ok({ ...base, trigger: { type: "turn_on", machine_id: "printer-1" } }), machines);
   assert.equal(r.ok, false);
+});
+
+check("résumé : nombres présents dans les données acceptés", () => {
+  const data = { alerts: [{ value: 80 }], low_stock: [{ quantity: 1.5 }] };
+  assert.deepEqual(unverifiedNumbers("alerte à 80, stock 1,5", data), []);
+});
+check("résumé : nombre inventé détecté", () => {
+  const data = { alerts: [{ value: 80 }] };
+  assert.deepEqual(unverifiedNumbers("Alerte à 95 µg/m³", data), ["95"]);
 });
 
 console.log(`\n${n} tests passés`);
