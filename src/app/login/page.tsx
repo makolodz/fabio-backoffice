@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/client/api";
@@ -34,10 +35,21 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-3">
-        <h1 className="text-2xl font-semibold">Fabio — Back-office</h1>
-        <p className="text-sm text-foreground/70">Connexion du fabmanager</p>
+    <main className="relative flex flex-1 items-center justify-center overflow-hidden bg-violet p-6">
+      {/* Les mêmes disques décoratifs que le hero de la landing. */}
+      <div aria-hidden className="absolute -left-32 -top-36 h-96 w-96 rounded-full bg-pink" />
+      <div aria-hidden className="absolute -bottom-28 right-[8%] h-72 w-72 rounded-full bg-yellow" />
+      <form
+        onSubmit={submit}
+        className="relative z-10 flex w-full max-w-sm flex-col gap-3 rounded-[26px] border-[3px] border-ink bg-white p-6 shadow-[6px_6px_0_var(--ink)]"
+      >
+        <div className="flex items-center gap-3">
+          <Image src="/fabi.svg" alt="" width={48} height={48} unoptimized />
+          <h1 className="text-3xl font-black tracking-tight">
+            Fabio<span className="text-violet">.</span>
+          </h1>
+        </div>
+        <p className="text-sm font-bold text-ink/70">Connexion du fabmanager</p>
         <ErrorText>{error}</ErrorText>
         <input name="email" type="email" required placeholder="E-mail" autoComplete="username" className={input} />
         <input

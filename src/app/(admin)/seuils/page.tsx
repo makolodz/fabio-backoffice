@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, useApi, useEventStream } from "@/lib/client/api";
-import { Badge, btn, btnPrimary, Card, ErrorText, formatDate, input, PageTitle } from "@/components/ui";
+import { Badge, btn, btnDanger, btnPrimary, Card, ErrorText, formatDate, input, PageTitle } from "@/components/ui";
 
 type Sensor = {
   id: string;
@@ -104,7 +104,7 @@ export default function SeuilsPage() {
                 {s.last ? (
                   <>
                     Dernière valeur : <strong>{s.last.value} {s.last.unit}</strong> ({formatDate(s.last.at)})
-                    {s.last.simulated && <> <Badge tone="amber">simulée</Badge></>}
+                    {s.last.simulated && <> <Badge tone="ink">⚠ simulée</Badge></>}
                   </>
                 ) : (
                   "Aucune mesure reçue."
@@ -134,7 +134,7 @@ export default function SeuilsPage() {
                 {t && (
                   <button
                     type="button"
-                    className={btn}
+                    className={btnDanger}
                     onClick={() => run(() => api(`/thresholds/${t.id}`, { method: "DELETE" }))}
                   >
                     Supprimer
@@ -184,7 +184,7 @@ export default function SeuilsPage() {
           </thead>
           <tbody>
             {alerts.data?.map((a) => (
-              <tr key={a.id} className="border-b border-foreground/10">
+              <tr key={a.id} className={a.acknowledgedAt ? "" : "bg-pink/20"}>
                 <td className="py-2 pr-4">{formatDate(a.at)}</td>
                 <td className="pr-4">{sensorLabel(a.sensorId)}</td>
                 <td className="pr-4 font-medium">{a.value}</td>

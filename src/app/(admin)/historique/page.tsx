@@ -95,7 +95,7 @@ export default function HistoriquePage() {
               </svg>
               <p className="text-sm text-foreground/70">
                 {m.length} mesure(s) — min {min}, max {max} {m[0].unit}
-                {m.some((x) => x.simulated) && <> <Badge tone="amber">contient des mesures simulées</Badge></>}
+                {m.some((x) => x.simulated) && <> <Badge tone="ink">⚠ contient des mesures simulées</Badge></>}
               </p>
             </>
           )}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, useApi } from "@/lib/client/api";
-import { Badge, btn, btnPrimary, ErrorText, formatDate, input, PageTitle } from "@/components/ui";
+import { Badge, btnDanger, btnPrimary, ErrorText, formatDate, input, PageTitle } from "@/components/ui";
 
 type Item = {
   id: string;
@@ -49,7 +49,7 @@ export default function StocksPage() {
   return (
     <>
       <PageTitle title="Stocks">
-        {lowCount > 0 && <Badge tone="red">{lowCount} article(s) sous le seuil</Badge>}
+        {lowCount > 0 && <Badge tone="pink">{lowCount} article(s) sous le seuil</Badge>}
       </PageTitle>
       <p className="mb-4 text-sm text-foreground/60">Quantités saisies à la main (pas de balance).</p>
       <ErrorText>{error || actionError}</ErrorText>
@@ -76,7 +76,7 @@ export default function StocksPage() {
             {data?.map((i) => (
               <tr key={i.id} className="border-b border-foreground/10">
                 <td className="py-2 pr-4">
-                  {i.label} {i.low && <Badge tone="red">Stock bas</Badge>}
+                  {i.label} {i.low && <Badge tone="pink">Stock bas</Badge>}
                 </td>
                 <td className="pr-4">
                   <input
@@ -98,7 +98,7 @@ export default function StocksPage() {
                 <td className="pr-4">{formatDate(i.updatedAt)}</td>
                 <td className="text-right">
                   <button
-                    className={btn}
+                    className={btnDanger}
                     onClick={() => {
                       if (confirm(`Supprimer « ${i.label} » ?`)) {
                         void run(() => api(`/stock-items/${i.id}`, { method: "DELETE" }));

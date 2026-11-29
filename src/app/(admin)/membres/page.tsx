@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, useApi } from "@/lib/client/api";
-import { Badge, btn, btnPrimary, ErrorText, formatDate, PageTitle } from "@/components/ui";
+import { Badge, btnDanger, btnPrimary, ErrorText, formatDate, PageTitle } from "@/components/ui";
 
 type Member = {
   id: string;
@@ -14,7 +14,7 @@ type Member = {
 };
 
 const STATUS = {
-  pending: ["En attente", "amber"],
+  pending: ["En attente", "yellow"],
   active: ["Actif", "green"],
   disabled: ["Désactivé", "gray"],
 } as const;
@@ -38,7 +38,7 @@ export default function MembresPage() {
   return (
     <>
       <PageTitle title="Membres">
-        {pending > 0 && <Badge tone="amber">{pending} inscription(s) à valider</Badge>}
+        {pending > 0 && <Badge tone="yellow">{pending} inscription(s) à valider</Badge>}
       </PageTitle>
       <ErrorText>{error || actionError}</ErrorText>
       <div className="overflow-x-auto">
@@ -72,7 +72,7 @@ export default function MembresPage() {
                       </button>
                     )}
                     {m.role === "maker" && m.status === "active" && (
-                      <button className={btn} onClick={() => setStatus(m.id, "disabled")}>
+                      <button className={btnDanger} onClick={() => setStatus(m.id, "disabled")}>
                         Désactiver
                       </button>
                     )}

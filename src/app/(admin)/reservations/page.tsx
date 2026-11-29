@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, useApi, useEventStream } from "@/lib/client/api";
-import { btn, ErrorText, formatDate, input, PageTitle } from "@/components/ui";
+import { btn, btnDanger, ErrorText, formatDate, input, PageTitle } from "@/components/ui";
 
 type Machine = { id: string; name: string };
 type Reservation = {
@@ -82,7 +82,7 @@ export default function ReservationsPage() {
                 <td className="pr-4">{formatDate(r.startsAt)}</td>
                 <td className="pr-4">{formatDate(r.endsAt)}</td>
                 <td className="text-right">
-                  <button className={btn} onClick={() => cancel(r)}>
+                  <button className={btnDanger} onClick={() => cancel(r)}>
                     Annuler
                   </button>
                 </td>

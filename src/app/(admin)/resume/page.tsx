@@ -53,7 +53,7 @@ export default function ResumePage() {
             <p className="whitespace-pre-wrap text-sm">{result.text}</p>
           ) : (
             <>
-              <p className="mb-2 text-sm text-amber-700 dark:text-amber-400">
+              <p className="mb-2 text-sm font-bold">
                 {result.aiError ? AI_ERROR[result.aiError] : ""} Données brutes de la journée :
               </p>
               <pre className="overflow-x-auto rounded bg-foreground/5 p-3 text-xs">

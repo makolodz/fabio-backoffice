@@ -17,9 +17,16 @@ type Machine = {
 
 const STATE = {
   free: ["Libre", "green"],
-  running: ["En marche", "blue"],
-  fault: ["En panne", "red"],
+  running: ["En marche", "yellow"],
+  fault: ["En panne", "pink"],
   unknown: ["Inconnu", "gray"],
+} as const;
+
+const ACCENT = {
+  free: "var(--green)",
+  running: "var(--yellow)",
+  fault: "var(--pink)",
+  unknown: "var(--soft)",
 } as const;
 
 const KIND: Record<string, string> = {
@@ -64,7 +71,7 @@ export default function MachinesPage() {
         {data?.map((m) => {
           const [label, tone] = STATE[m.state];
           return (
-            <Card key={m.id}>
+            <Card key={m.id} accent={ACCENT[m.state]}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="font-medium">{m.name}</h2>
@@ -83,7 +90,7 @@ export default function MachinesPage() {
                 </div>
               </dl>
               <div className="mt-3 flex gap-2">
-                {m.simulated && <Badge tone="amber">Donnée simulée</Badge>}
+                {m.simulated && <Badge tone="ink">⚠ Donnée simulée</Badge>}
                 {m.state === "unknown" && m.stateAt && (
                   <Badge tone="gray">Plus de mesure récente</Badge>
                 )}

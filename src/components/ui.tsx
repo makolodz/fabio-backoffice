@@ -1,45 +1,73 @@
 import type { ReactNode } from "react";
 
-export const btn =
-  "rounded-md border border-foreground/20 px-3 py-1.5 text-sm font-medium hover:bg-foreground/5 disabled:opacity-50";
-export const btnPrimary =
-  "rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background hover:opacity-90 disabled:opacity-50";
-export const input =
-  "rounded-md border border-foreground/20 bg-background px-2 py-1.5 text-sm";
+// Identité « Pop » (voir globals.css) : bordures encre épaisses, ombres décalées, pastilles.
+const btnBase =
+  "inline-block cursor-pointer rounded-full border-[3px] border-ink px-4 py-1.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_var(--ink)] transition hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_var(--ink)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0_var(--ink)] disabled:cursor-not-allowed disabled:opacity-50";
+
+export const btn = `${btnBase} bg-white`;
+export const btnPrimary = `${btnBase} bg-yellow`;
+export const btnDanger = `${btnBase} bg-pink`;
+export const input = "bg-white px-3 py-1.5 text-sm";
 
 export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      <h1 className="text-3xl font-black tracking-tight">{title}</h1>
       {children}
     </div>
   );
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Card({
+  children,
+  className = "",
+  accent,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** Couleur de la bande du haut, comme les cartes de la landing. */
+  accent?: string;
+}) {
   return (
-    <div className={`rounded-lg border border-foreground/15 p-4 ${className}`}>{children}</div>
+    <div
+      className={`rounded-[22px] border-[3px] border-ink bg-white p-4 shadow-[5px_5px_0_var(--ink)] ${className}`}
+      style={accent ? { borderTopWidth: 12, borderTopColor: accent } : undefined}
+    >
+      {children}
+    </div>
   );
 }
 
+// libre = vert, en marche = jaune, panne = rose, inconnu = gris.
+// « ink » (noir à bord jaune pointillé) est réservé aux données simulées : bien visible.
 const tones = {
-  green: "bg-green-500/15 text-green-700 dark:text-green-400",
-  blue: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
-  red: "bg-red-500/15 text-red-700 dark:text-red-400",
-  gray: "bg-foreground/10 text-foreground/70",
-  amber: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  green: "bg-green text-ink",
+  yellow: "bg-yellow text-ink",
+  pink: "bg-pink text-ink",
+  blue: "bg-sky text-ink",
+  gray: "bg-soft text-ink/70",
+  ink: "border-dashed border-yellow bg-ink text-white",
 } as const;
 
 export function Badge({ tone = "gray", children }: { tone?: keyof typeof tones; children: ReactNode }) {
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>
+    <span
+      className={`inline-block shrink-0 whitespace-nowrap rounded-full border-2 border-ink px-2.5 py-0.5 text-xs font-extrabold ${tones[tone]}`}
+    >
       {children}
     </span>
   );
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
-  return children ? <p className="mb-3 text-sm text-red-600 dark:text-red-400">{children}</p> : null;
+  return children ? (
+    <p
+      role="alert"
+      className="mb-4 rounded-2xl border-[3px] border-ink bg-pink px-4 py-2 text-sm font-bold shadow-[3px_3px_0_var(--ink)]"
+    >
+      {children}
+    </p>
+  ) : null;
 }
 
 export function formatDate(value: string | Date | null | undefined) {
