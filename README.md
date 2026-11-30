@@ -14,7 +14,7 @@ pnpm prisma db seed              # fabmanager (SEED_FABMANAGER_*) + 2 machines
 pnpm dev                         # http://localhost:3000
 ```
 
-Variables (voir `.env.example`) : `DATABASE_URL`, `WORKER_API_TOKEN` (jeton partagé avec le worker), `ANTHROPIC_API_KEY` (**serveur uniquement**), `ANTHROPIC_MODEL` (défaut `claude-opus-5-5`), `STALE_AFTER_SECONDS` (délai avant l'état « inconnu », défaut 120, à mesurer).
+Variables (voir `.env.example`) : `DATABASE_URL`, `WORKER_API_TOKEN` (jeton partagé avec le worker), `GROQ_API_KEY` (**serveur uniquement**), `GROQ_MODEL` (défaut `llama-3.3-70b-versatile`), `STALE_AFTER_SECONDS` (délai avant l'état « inconnu », défaut 120, à mesurer).
 
 Tests de la validation IA : `pnpm tsx scripts/test-rule-schema.ts`.
 Simulateur de worker (données marquées simulées) : `pnpm tsx scripts/simulate-worker.ts machine|measure …` (voir l'en-tête du script).
@@ -45,7 +45,7 @@ Jeton de session opaque (haché en base). Web : cookie `httpOnly`. Mobile : en-t
 
 - **Aucune route ne commande une machine.** Le back-office ne fait que lire, réserver et enregistrer ce que le worker constate : pas de lancement à distance, ni pour l'imprimante, ni pour la laser.
 - Les règles de sécurité (R1 et R3) vivent dans le worker, sans IA. Un échec de l'IA ne les affecte pas.
-- Secrets uniquement dans `.env` (ignoré par git); la clé Claude n'est lue que côté serveur (`src/lib/ai/client.ts`).
+- Secrets uniquement dans `.env` (ignoré par git); la clé Groq n'est lue que côté serveur (`src/lib/ai/client.ts`).
 - Données simulées signalées (`simulated`) dans la base et à l'écran.
 
 ## Écrans (fabmanager)

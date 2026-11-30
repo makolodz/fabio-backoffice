@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { AI_MODEL, AiFailedError, AiUnavailableError, askClaude } from "@/lib/ai/client";
+import { AI_MODEL, AiFailedError, AiUnavailableError, askAi } from "@/lib/ai/client";
 import { describeRule, validateModelOutput, type Rule } from "@/lib/ai/rule-schema";
 
 // Prompt système de docs/ia.md. Le serveur ajoute la liste des machines autorisées ;
@@ -36,7 +36,7 @@ export async function dictateRule(memberId: string, phrase: string): Promise<Dic
   let error: string | null = null;
   let result: DictateResult;
   try {
-    raw = await askClaude({ system: SYSTEM_PROMPT, user, maxTokens: 2000 });
+    raw = await askAi({ system: SYSTEM_PROMPT, user, maxTokens: 2000, json: true });
     const checked = validateModelOutput(raw, new Set(machines.map((m) => m.id)));
     if (checked.ok) {
       const saved = await prisma.dictatedRule.create({

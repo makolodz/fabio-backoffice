@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { unverifiedNumbers } from "@/lib/ai/numbers";
-import { AI_MODEL, AiFailedError, AiUnavailableError, askClaude } from "@/lib/ai/client";
+import { AI_MODEL, AiFailedError, AiUnavailableError, askAi } from "@/lib/ai/client";
 
 // Résumé du soir (S3). Les entrées sont des agrégats lus en base, sans nom de membre.
 // Le texte ne doit citer que ces données : chaque nombre du texte est vérifié contre elles.
@@ -76,7 +76,7 @@ export async function generateEveningSummary(day: string): Promise<SummaryResult
   let aiError: SummaryResult["aiError"] = null;
 
   try {
-    output = await askClaude({
+    output = await askAi({
       system: SYSTEM_PROMPT,
       user: `Données de la journée :\n${JSON.stringify(data, null, 2)}`,
       maxTokens: 2000,
