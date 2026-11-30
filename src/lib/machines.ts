@@ -8,7 +8,6 @@ export type MachineView = {
   id: string;
   name: string;
   kind: string;
-  remoteStartAllowed: boolean;
   state: "free" | "running" | "fault" | "unknown";
   powerW: number | null;
   stateAt: string | null;
@@ -29,7 +28,6 @@ export async function listMachines(): Promise<MachineView[]> {
       id: m.id,
       name: m.name,
       kind: m.kind,
-      remoteStartAllowed: m.remoteStartAllowed,
       state: stale ? "unknown" : last.state,
       powerW: stale || last.powerW === null ? null : Number(last.powerW),
       stateAt: last ? last.at.toISOString() : null,

@@ -6,7 +6,6 @@ import { z } from "zod";
 
 export const TRIGGER_TYPES = [
   "machine_becomes_free",
-  "print_finished",
   "air_above_threshold",
   "machine_running_unattended",
 ] as const;
@@ -96,7 +95,6 @@ export function describeRule(rule: Rule, machineName: string): string {
   const t = rule.trigger;
   const when = {
     machine_becomes_free: `quand « ${machineName} » devient libre`,
-    print_finished: `quand l'impression sur « ${machineName} » est terminée`,
     machine_running_unattended: `quand « ${machineName} » tourne sans personne dans l'atelier`,
     air_above_threshold: `quand la mesure près de « ${machineName} » dépasse ${t.value} ${
       t.unit ? UNIT_LABEL[t.unit] : ""

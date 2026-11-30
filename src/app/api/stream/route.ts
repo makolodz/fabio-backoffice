@@ -1,13 +1,10 @@
 import { requireAuth } from "@/lib/auth";
 import { subscribe, type FabioEvent } from "@/lib/events";
 
-// Qui a le droit de recevoir quel événement : les impressions sont privées à leur
-// propriétaire (et au fabmanager), les alertes sont pour le fabmanager.
-function allowed(event: FabioEvent, member: { id: string; role: string }) {
+// Qui a le droit de recevoir quel événement : les alertes sont pour le fabmanager.
+function allowed(event: FabioEvent, member: { role: string }) {
   if (member.role === "fabmanager") return true;
-  if (event.type === "print_job") return event.memberId === member.id;
-  if (event.type === "alert_created") return false;
-  return true;
+  return event.type !== "alert_created";
 }
 
 // Flux SSE : pousse les changements d'état aux applis sans rechargement (M1).

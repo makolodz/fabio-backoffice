@@ -8,7 +8,6 @@ type Machine = {
   id: string;
   name: string;
   kind: string;
-  remoteStartAllowed: boolean;
   state: "free" | "running" | "fault" | "unknown";
   powerW: number | null;
   stateAt: string | null;
@@ -32,7 +31,6 @@ const ACCENT = {
 const KIND: Record<string, string> = {
   printer3d: "Imprimante 3D",
   laser: "Découpeuse laser",
-  cnc: "CNC",
   autre: "Autre",
 };
 

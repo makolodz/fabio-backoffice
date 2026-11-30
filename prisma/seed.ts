@@ -26,10 +26,10 @@ async function main() {
     },
   });
 
-  // Machines du fablab (noms à ajuster). Seule l'imprimante 3D est pilotable.
+  // Machines du fablab (noms à ajuster). Aucune n'est pilotée par le back-office.
   const machines = [
-    { name: "Imprimante 3D Bambu Lab", kind: "printer3d", remoteStartAllowed: true },
-    { name: "Découpeuse laser Trotec Speedy 400", kind: "laser", remoteStartAllowed: false },
+    { name: "Imprimante 3D Bambu Lab", kind: "printer3d" },
+    { name: "Découpeuse laser Trotec Speedy 400", kind: "laser" },
   ] as const;
   for (const m of machines) {
     const exists = await prisma.machine.findFirst({ where: { name: m.name } });

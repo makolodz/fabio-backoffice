@@ -27,7 +27,7 @@ export async function collectSummaryData(day: string) {
   const end = new Date(start.getTime() + 24 * 3600 * 1000);
   const range = { gte: start, lt: end };
 
-  const [alerts, faults, reservations, cancelled, jobs, stocks, sensors, machines] =
+  const [alerts, faults, reservations, cancelled, stocks, sensors, machines] =
     await Promise.all([
       prisma.alert.findMany({ where: { at: range }, include: { threshold: { include: { sensor: true } } } }),
       prisma.machineState.findMany({ where: { at: range, state: "fault" }, include: { machine: true } }),
@@ -37,7 +37,6 @@ export async function collectSummaryData(day: string) {
         _count: true,
       }),
       prisma.reservation.count({ where: { status: "cancelled", startsAt: range } }),
-      prisma.printJob.findMany({ where: { startedAt: range } }),
       prisma.stockItem.findMany(),
       prisma.sensor.findMany({ include: { measurements: { orderBy: { at: "desc" }, take: 1 } } }),
       prisma.machine.findMany({ select: { id: true, name: true } }),
@@ -60,11 +59,6 @@ export async function collectSummaryData(day: string) {
     reservations: {
       confirmed_by_machine: reservations.map((r) => ({ machine: name(r.machineId), count: r._count })),
       cancelled: cancelled,
-    },
-    print_jobs: {
-      finished: jobs.filter((j) => j.status === "finished").length,
-      failed: jobs.filter((j) => j.status === "failed").length,
-      simulated: jobs.some((j) => j.simulated),
     },
     low_stock: stocks
       .filter((s) => s.alertBelow !== null && Number(s.quantity) < Number(s.alertBelow))

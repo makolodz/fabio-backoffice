@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 
-// Notifications du membre connecté (fin d'impression, règles dictées...).
+// Notifications du membre connecté (règles dictées...).
 // L'envoi push sur le téléphone viendra avec l'appli mobile (C2).
 export async function GET(req: Request) {
   const auth = await requireAuth(req);

@@ -1,6 +1,6 @@
 // Schéma initial Fabio (proposition de docs/donnees-mqtt.md, à ajuster).
 // Les contraintes non exprimables en Prisma (anti-chevauchement des
-// réservations, remote_start_allowed) sont ajoutées en SQL dans les migrations.
+// réservations) sont ajoutées en SQL dans les migrations.
 
 generator client {
   provider = "prisma-client"
@@ -25,7 +25,6 @@ enum MemberStatus {
 enum MachineKind {
   printer3d
   laser
-  cnc
   autre
 }
 
@@ -38,14 +37,6 @@ enum MachineStateValue {
 
 enum ReservationStatus {
   confirmed
-  cancelled
-}
-
-enum PrintJobStatus {
-  queued
-  printing
-  finished
-  failed
   cancelled
 }
 
@@ -78,7 +69,6 @@ model Member {
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
 
   reservations  Reservation[]
-  printJobs     PrintJob[]
   rules         DictatedRule[]
   notifications Notification[]
   aiCalls       AiCall[]
@@ -91,12 +81,9 @@ model Machine {
   id                 String      @id @default(uuid()) @db.Uuid
   name               String
   kind               MachineKind
-  // Garde-fou : doit rester faux pour laser et CNC (CHECK en SQL + vérifié en code).
-  remoteStartAllowed Boolean     @default(false) @map("remote_start_allowed")
 
   states       MachineState[]
   reservations Reservation[]
-  printJobs    PrintJob[]
   sensors      Sensor[]
   relayEvents  RelayEvent[]
 
@@ -128,29 +115,9 @@ model Reservation {
 
   machine  Machine   @relation(fields: [machineId], references: [id])
   member   Member    @relation(fields: [memberId], references: [id])
-  printJob PrintJob?
 
   @@index([machineId, startsAt])
   @@map("reservation")
-}
-
-model PrintJob {
-  id            String         @id @default(uuid()) @db.Uuid
-  machineId     String         @map("machine_id") @db.Uuid
-  memberId      String         @map("member_id") @db.Uuid
-  reservationId String?        @unique @map("reservation_id") @db.Uuid
-  status        PrintJobStatus @default(queued)
-  progressPct   Decimal?       @map("progress_pct") @db.Decimal(5, 2)
-  // Vrai si l'avancement est simulé (honnêteté, signalé à l'écran).
-  simulated     Boolean        @default(false)
-  startedAt     DateTime?      @map("started_at") @db.Timestamptz
-  endedAt       DateTime?      @map("ended_at") @db.Timestamptz
-
-  machine     Machine      @relation(fields: [machineId], references: [id])
-  member      Member       @relation(fields: [memberId], references: [id])
-  reservation Reservation? @relation(fields: [reservationId], references: [id])
-
-  @@map("print_job")
 }
 
 model Sensor {
@@ -211,7 +178,7 @@ model RelayEvent {
   id        String      @id @default(uuid()) @db.Uuid
   machineId String      @map("machine_id") @db.Uuid
   action    RelayAction
-  reason    String // fin_impression, temperature, fabmanager
+  reason    String // temperature, fabmanager, etat_sur
   at        DateTime    @default(now()) @db.Timestamptz
 
   machine Machine @relation(fields: [machineId], references: [id])
