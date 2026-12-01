@@ -10,6 +10,10 @@ export type MachineView = {
   kind: string;
   /** Modèle partagé par des machines identiques (null = machine seule). */
   model: string | null;
+  /** Une prise connectée est associée (commande marche/arrêt possible). */
+  hasPlug: boolean;
+  /** État réel du relais (null = inconnu). */
+  plugOn: boolean | null;
   state: "free" | "running" | "fault" | "unknown";
   powerW: number | null;
   stateAt: string | null;
@@ -19,7 +23,10 @@ export type MachineView = {
 export async function listMachines(): Promise<MachineView[]> {
   const machines = await prisma.machine.findMany({
     orderBy: { name: "asc" },
-    include: { states: { orderBy: { at: "desc" }, take: 1 } },
+    include: {
+      states: { orderBy: { at: "desc" }, take: 1 },
+      sensors: { where: { kind: "power" }, select: { id: true }, take: 1 },
+    },
   });
   const now = Date.now();
   return machines.map((m) => {
@@ -31,6 +38,8 @@ export async function listMachines(): Promise<MachineView[]> {
       name: m.name,
       kind: m.kind,
       model: m.model,
+      hasPlug: m.sensors.length > 0,
+      plugOn: stale || !last ? null : last.plugOn,
       state: stale ? "unknown" : last.state,
       powerW: stale || last.powerW === null ? null : Number(last.powerW),
       stateAt: last ? last.at.toISOString() : null,

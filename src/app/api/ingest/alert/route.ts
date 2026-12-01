@@ -4,6 +4,7 @@ import { jsonError } from "@/lib/auth";
 import { publish } from "@/lib/events";
 import { checkWorkerToken } from "@/lib/worker-auth";
 import { onUnattendedAlert } from "@/lib/rules/engine";
+import { fabmanagerIds, sendPush } from "@/lib/push";
 
 const body = z.object({
   thresholdId: z.uuid(),
@@ -34,6 +35,9 @@ export async function POST(req: Request) {
     value: d.value,
     at: alert.at.toISOString(),
   });
+  // Alerte de sécurité : push aux fabmanagers.
+  const what = threshold.sensor.kind === "presence" ? "Machine en marche dans un atelier vide" : `Seuil dépassé (${threshold.sensor.kind} : ${d.value})`;
+  await sendPush(await fabmanagerIds(), "Alerte Fabio", what, { alertId: alert.id });
   // Alerte R1 (seuil sur le capteur de présence) : règles « tourne sans personne ».
   if (threshold.sensor.kind === "presence") await onUnattendedAlert();
   return Response.json({ id: alert.id }, { status: 201 });

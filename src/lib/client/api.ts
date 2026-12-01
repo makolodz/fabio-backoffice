@@ -68,7 +68,7 @@ export function useEventStream(onEvent: (event: { type: string } & Record<string
   });
   useEffect(() => {
     const source = new EventSource("/api/stream");
-    const types = ["machine_state", "reservation_changed", "alert_created"];
+    const types = ["machine_state", "reservation_changed", "alert_created", "command_changed", "notification"];
     const listener = (e: MessageEvent) => handler.current(JSON.parse(e.data));
     types.forEach((t) => source.addEventListener(t, listener));
     return () => source.close();

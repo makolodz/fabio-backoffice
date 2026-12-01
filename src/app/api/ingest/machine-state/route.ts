@@ -9,6 +9,8 @@ const body = z.object({
   machineId: z.uuid(),
   state: z.enum(["free", "running", "fault", "unknown"]),
   powerW: z.number().nonnegative().nullable().optional(),
+  // État réel du relais de la prise (retour d'état des commandes), si connu.
+  plugOn: z.boolean().nullable().optional(),
   simulated: z.boolean().default(false),
   at: z.iso.datetime().optional(),
 });
@@ -36,6 +38,7 @@ export async function POST(req: Request) {
       machineId: d.machineId,
       state: d.state,
       powerW: d.powerW ?? null,
+      plugOn: d.plugOn ?? null,
       simulated: d.simulated,
       at,
     },
@@ -45,6 +48,7 @@ export async function POST(req: Request) {
     machineId: d.machineId,
     state: d.state,
     powerW: d.powerW ?? null,
+    plugOn: d.plugOn ?? null,
     simulated: d.simulated,
     at: at.toISOString(),
   });

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { publish } from "@/lib/events";
+import { sendPush } from "@/lib/push";
 import { MEASUREMENT_UNIT, ruleSchema, type Rule } from "@/lib/ai/rule-schema";
 
 // Moteur des règles dictées. Il tourne sur le serveur, à la réception des données du worker,
@@ -47,6 +48,8 @@ async function fire(r: ActiveRule) {
     body: n.body,
     at: n.sentAt.toISOString(),
   });
+  // Push Expo : arrive même appli fermée (si Firebase est configuré côté projet Expo).
+  await sendPush([r.memberId], "Fabio", n.body, { ruleId: r.id });
 }
 
 /** Une erreur du moteur ne doit jamais faire échouer l'enregistrement des données du worker. */

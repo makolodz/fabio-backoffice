@@ -9,11 +9,13 @@ import { btn, ErrorText } from "@/components/ui";
 
 const links = [
   ["/machines", "Machines"],
+  ["/terminal", "Terminal & capteurs"],
+  ["/regles", "Règles"],
   ["/membres", "Membres"],
   ["/reservations", "Réservations"],
   ["/seuils", "Seuils & alertes"],
   ["/historique", "Historique"],
-  ["/stocks", "Stocks"],
+  ["/stocks", "Matières premières"],
   ["/resume", "Résumé du soir"],
 ] as const;
 

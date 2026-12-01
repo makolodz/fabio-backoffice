@@ -9,6 +9,8 @@ type Machine = {
   name: string;
   kind: string;
   model: string | null;
+  hasPlug: boolean;
+  plugOn: boolean | null;
   state: "free" | "running" | "fault" | "unknown";
   powerW: number | null;
   stateAt: string | null;
@@ -39,19 +41,33 @@ export default function MachinesPage() {
   const { data, error, reload, setData } = useApi<Machine[]>("/machines");
   const [actionError, setActionError] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  // Ordres de prise en cours : machineId -> état demandé (en attente du retour réel).
+  const [pending, setPending] = useState<Record<string, boolean>>({});
 
   // Temps réel : l'état change sans rechargement (M1).
   useEventStream((e) => {
+    if (e.type === "command_changed" && e.status === "failed") {
+      const id = String(e.machineId);
+      setPending((p) => Object.fromEntries(Object.entries(p).filter(([k]) => k !== id)));
+      setActionError("Le terminal n’a pas exécuté l’ordre (hors ligne ou prise inconnue).");
+      return;
+    }
     if (e.type !== "machine_state") return;
-    const ev = e as unknown as Pick<Machine, "state" | "powerW" | "simulated"> & {
+    const ev = e as unknown as Pick<Machine, "state" | "powerW" | "simulated" | "plugOn"> & {
       machineId: string;
       at: string;
     };
+    // Retour d'état réel : l'ordre est confirmé quand la prise rapporte l'état demandé.
+    setPending((p) =>
+      ev.machineId in p && p[ev.machineId] === ev.plugOn
+        ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== ev.machineId))
+        : p,
+    );
     setData((list) =>
       list
         ? list.map((m) =>
             m.id === ev.machineId
-              ? { ...m, state: ev.state, powerW: ev.powerW, simulated: ev.simulated, stateAt: ev.at }
+              ? { ...m, state: ev.state, powerW: ev.powerW, simulated: ev.simulated, stateAt: ev.at, plugOn: ev.plugOn }
               : m,
           )
         : list,
@@ -162,6 +178,31 @@ export default function MachinesPage() {
                           <dd>{formatDate(m.stateAt)}</dd>
                         </div>
                       </dl>
+                      {m.hasPlug && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border-2 border-ink bg-cream px-3 py-2">
+                          <span className="text-sm font-bold">
+                            Prise : {m.plugOn === null ? "état inconnu" : m.plugOn ? "allumée" : "coupée"}
+                          </span>
+                          {m.id in pending ? (
+                            <Badge tone="yellow">{pending[m.id] ? "Allumage…" : "Coupure…"}</Badge>
+                          ) : (
+                            <button
+                              className={m.plugOn ? btn : btnPrimary}
+                              onClick={() => {
+                                const on = !m.plugOn;
+                                if (m.state === "running" && !on && !confirm(`${m.name} est en marche. Couper sa prise quand même ?`)) return;
+                                setPending((p) => ({ ...p, [m.id]: on }));
+                                void api(`/machines/${m.id}/plug`, { method: "POST", json: { on } }).catch((e: Error) => {
+                                  setPending((p) => Object.fromEntries(Object.entries(p).filter(([k]) => k !== m.id)));
+                                  setActionError(e.message);
+                                });
+                              }}
+                            >
+                              {m.plugOn ? "Couper" : "Allumer"}
+                            </button>
+                          )}
+                        </div>
+                      )}
                       <div className="mt-3 flex flex-wrap gap-2">
                         {m.simulated && <Badge tone="ink">⚠ Donnée simulée</Badge>}
                         {m.state === "unknown" && m.stateAt && <Badge tone="gray">Plus de mesure récente</Badge>}

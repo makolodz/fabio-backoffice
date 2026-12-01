@@ -5,8 +5,17 @@ export type MachineStateEvent = {
   machineId: string;
   state: "free" | "running" | "fault" | "unknown";
   powerW: number | null;
+  plugOn: boolean | null;
   simulated: boolean;
   at: string;
+};
+
+// Suivi d'un ordre envoyé au terminal (prise marche/arrêt).
+export type CommandChangedEvent = {
+  type: "command_changed";
+  commandId: string;
+  machineId: string | null;
+  status: string;
 };
 
 export type ReservationChangedEvent = {
@@ -36,7 +45,8 @@ export type FabioEvent =
   | MachineStateEvent
   | ReservationChangedEvent
   | AlertCreatedEvent
-  | RuleNotificationEvent;
+  | RuleNotificationEvent
+  | CommandChangedEvent;
 
 // Bus en mémoire : suffisant pour un seul processus Next (un seul serveur).
 // Si le back-office passe sur plusieurs instances, remplacer par LISTEN/NOTIFY.

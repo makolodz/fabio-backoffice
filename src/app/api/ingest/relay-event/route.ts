@@ -6,7 +6,8 @@ import { checkWorkerToken } from "@/lib/worker-auth";
 const body = z.object({
   machineId: z.uuid(),
   action: z.enum(["on", "off"]),
-  reason: z.enum(["temperature", "fabmanager", "etat_sur"]),
+  // temperature (R2), fabmanager (commande manuelle), fermeture (planifiée), etat_sur.
+  reason: z.enum(["temperature", "fabmanager", "fermeture", "etat_sur"]),
   at: z.iso.datetime().optional(),
 });
 
