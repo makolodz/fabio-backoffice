@@ -7,7 +7,7 @@ export class AiUnavailableError extends Error {}
 export class AiFailedError extends Error {}
 
 // Modèle à valider (docs/ia.md) : configurable sans toucher au code.
-export const AI_MODEL = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+export const AI_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 
 const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 

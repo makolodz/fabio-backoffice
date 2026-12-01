@@ -14,7 +14,7 @@ pnpm prisma db seed              # fabmanager (SEED_FABMANAGER_*) + 2 machines
 pnpm dev                         # http://localhost:3000
 ```
 
-Variables (voir `.env.example`) : `DATABASE_URL`, `WORKER_API_TOKEN` (jeton partagé avec le worker), `GROQ_API_KEY` (**serveur uniquement**), `GROQ_MODEL` (défaut `llama-3.3-70b-versatile`), `STALE_AFTER_SECONDS` (délai avant l'état « inconnu », défaut 120, à mesurer).
+Variables (voir `.env.example`) : `DATABASE_URL`, `WORKER_API_TOKEN` (jeton partagé avec le worker), `GROQ_API_KEY` (**serveur uniquement**), `GROQ_MODEL` (défaut `openai/gpt-oss-120b`), `STALE_AFTER_SECONDS` (délai avant l'état « inconnu », défaut 120, à mesurer).
 
 Tests de la validation IA : `pnpm tsx scripts/test-rule-schema.ts`.
 Simulateur de worker (données marquées simulées) : `pnpm tsx scripts/simulate-worker.ts machine|measure …` (voir l'en-tête du script).
