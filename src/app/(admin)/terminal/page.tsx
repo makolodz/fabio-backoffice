@@ -165,6 +165,29 @@ export default function TerminalPage() {
         </Card>
       </div>
 
+      <Card accent="var(--pink)" className="mb-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-60 flex-1">
+            <h2 className="text-lg font-black">Notifications push</h2>
+            <p className="text-sm text-foreground/70">
+              Envoie une notification de test aux téléphones où ton compte est connecté (appli installée par l’APK).
+            </p>
+          </div>
+          <button
+            className={btn}
+            onClick={() =>
+              void run(async () => {
+                const r = await api<{ tokens: number; ok: number; errors: string[] }>("/push-tokens/test", { method: "POST" });
+                if (r.tokens === 0) throw new Error("Aucun téléphone enregistré : connecte-toi dans l’APK, accepte les notifications, puis réessaie.");
+                if (r.errors.length) throw new Error(`Expo a refusé : ${r.errors.join(", ")} (Firebase pas encore configuré ?)`);
+              }, "Notification envoyée : regarde ton téléphone.")
+            }
+          >
+            Envoyer une notification de test
+          </button>
+        </div>
+      </Card>
+
       <h2 className="mb-3 text-xl font-black">Appareils détectés</h2>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {devices.data?.map((d) => (

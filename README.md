@@ -76,6 +76,8 @@ Le serveur envoie les notifications des règles et des alertes de sécurité au 
 
 Sans Firebase, l'appli garde des notifications locales (appli ouverte) et les rappels datés.
 
+Guide pas à pas : `../docs/firebase-push.md`. Test : back-office > Terminal & capteurs > « Envoyer une notification de test » (`POST /api/push-tokens/test`).
+
 ## Données personnelles (RGPD)
 
 La présence dans l'atelier peut révéler les habitudes des personnes : on ne stocke qu'un booléen
