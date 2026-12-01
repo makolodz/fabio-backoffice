@@ -2,6 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError } from "@/lib/auth";
 import { checkWorkerToken } from "@/lib/worker-auth";
+import { onMeasurement } from "@/lib/rules/engine";
 
 const body = z.object({
   sensorId: z.uuid(),
@@ -18,9 +19,13 @@ export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(400, "Données invalides");
   const d = parsed.data;
-  if (!(await prisma.sensor.findUnique({ where: { id: d.sensorId } }))) {
-    return jsonError(404, "Capteur inconnu");
-  }
+  const sensor = await prisma.sensor.findUnique({ where: { id: d.sensorId } });
+  if (!sensor) return jsonError(404, "Capteur inconnu");
+  const prev = await prisma.measurement.findFirst({
+    where: { sensorId: d.sensorId },
+    orderBy: { at: "desc" },
+    select: { value: true },
+  });
   await prisma.measurement.create({
     data: {
       sensorId: d.sensorId,
@@ -30,5 +35,7 @@ export async function POST(req: Request) {
       at: d.at ? new Date(d.at) : new Date(),
     },
   });
+  // Règles dictées (notification seulement) : « l'air dépasse telle valeur ».
+  await onMeasurement(sensor, d.unit, prev ? Number(prev.value) : null, d.value);
   return new Response(null, { status: 204 });
 }

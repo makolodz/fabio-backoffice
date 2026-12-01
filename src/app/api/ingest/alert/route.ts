@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { jsonError } from "@/lib/auth";
 import { publish } from "@/lib/events";
 import { checkWorkerToken } from "@/lib/worker-auth";
+import { onUnattendedAlert } from "@/lib/rules/engine";
 
 const body = z.object({
   thresholdId: z.uuid(),
@@ -17,7 +18,10 @@ export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(400, "Données invalides");
   const d = parsed.data;
-  const threshold = await prisma.alertThreshold.findUnique({ where: { id: d.thresholdId } });
+  const threshold = await prisma.alertThreshold.findUnique({
+    where: { id: d.thresholdId },
+    include: { sensor: { select: { kind: true } } },
+  });
   if (!threshold) return jsonError(404, "Seuil inconnu");
 
   const alert = await prisma.alert.create({
@@ -30,5 +34,7 @@ export async function POST(req: Request) {
     value: d.value,
     at: alert.at.toISOString(),
   });
+  // Alerte R1 (seuil sur le capteur de présence) : règles « tourne sans personne ».
+  if (threshold.sensor.kind === "presence") await onUnattendedAlert();
   return Response.json({ id: alert.id }, { status: 201 });
 }

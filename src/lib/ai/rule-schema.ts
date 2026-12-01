@@ -4,22 +4,37 @@ import { z } from "zod";
 // L'unique action possible est « notify » : une règle dictée ne peut jamais commander
 // un relais ni une machine.
 
-export const TRIGGER_TYPES = [
+export const MACHINE_TRIGGER_TYPES = [
   "machine_becomes_free",
   "air_above_threshold",
   "machine_running_unattended",
 ] as const;
 
+export const TRIGGER_TYPES = [...MACHINE_TRIGGER_TYPES, "reminder_at"] as const;
+
 export const UNITS = ["ug_m3", "voc_index", "celsius"] as const;
 
-const trigger = z
+/** Un rappel ne peut pas être programmé plus loin que ça. */
+export const REMINDER_MAX_DAYS = 90;
+
+const machineTrigger = z
   .object({
-    type: z.enum(TRIGGER_TYPES),
+    type: z.enum(MACHINE_TRIGGER_TYPES),
     machine_id: z.string().min(1),
     value: z.number().finite().optional(),
     unit: z.enum(UNITS).optional(),
   })
   .strict();
+
+// Rappel à une date précise : il ne dépend d'aucune machine.
+const reminderTrigger = z
+  .object({
+    type: z.literal("reminder_at"),
+    at: z.iso.datetime({ offset: true }),
+  })
+  .strict();
+
+const trigger = z.union([machineTrigger, reminderTrigger]);
 
 const action = z
   .object({
@@ -52,11 +67,12 @@ export type ValidationResult =
 
 /**
  * Valide la sortie brute du modèle : JSON, schéma strict, puis contrôles côté serveur
- * que le modèle ne peut pas contourner (machine réelle, cohérence du déclencheur).
+ * que le modèle ne peut pas contourner (machine réelle, cohérence du déclencheur, date future).
  */
 export function validateModelOutput(
   raw: string,
   machineIds: ReadonlySet<string>,
+  now: Date = new Date(),
 ): ValidationResult {
   let json: unknown;
   try {
@@ -71,14 +87,23 @@ export function validateModelOutput(
     return { ok: false, refused: parsed.data.reason };
   }
   const { rule } = parsed.data;
-  if (!machineIds.has(rule.trigger.machine_id)) {
+  const t = rule.trigger;
+  if (t.type === "reminder_at") {
+    const at = Date.parse(t.at);
+    // Un rappel dans le passé ou trop lointain est une erreur de compréhension.
+    if (at <= now.getTime() || at > now.getTime() + REMINDER_MAX_DAYS * 86_400_000) {
+      return { ok: false, refused: "ambiguous" };
+    }
+    return { ok: true, rule };
+  }
+  if (!machineIds.has(t.machine_id)) {
     return { ok: false, refused: "unknown_machine" };
   }
-  if (rule.trigger.type === "air_above_threshold") {
-    if (rule.trigger.value === undefined || rule.trigger.unit === undefined) {
+  if (t.type === "air_above_threshold") {
+    if (t.value === undefined || t.unit === undefined) {
       return { ok: false, invalid: "Seuil ou unité manquants" };
     }
-  } else if (rule.trigger.value !== undefined || rule.trigger.unit !== undefined) {
+  } else if (t.value !== undefined || t.unit !== undefined) {
     return { ok: false, invalid: "Valeur inattendue pour ce déclencheur" };
   }
   return { ok: true, rule };
@@ -90,15 +115,40 @@ const UNIT_LABEL: Record<(typeof UNITS)[number], string> = {
   celsius: "°C",
 };
 
+/** Unité envoyée par le worker pour chaque unité de règle. */
+export const MEASUREMENT_UNIT: Record<(typeof UNITS)[number], string> = {
+  ug_m3: "ug_m3",
+  voc_index: "index",
+  celsius: "C",
+};
+
+export const TIME_ZONE = "Europe/Paris";
+
+export function formatReminderDate(iso: string): string {
+  return new Date(iso).toLocaleString("fr-FR", {
+    timeZone: TIME_ZONE,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 /** Reformulation en français construite par le code (jamais par le modèle) pour la relecture. */
 export function describeRule(rule: Rule, machineName: string): string {
   const t = rule.trigger;
-  const when = {
-    machine_becomes_free: `quand « ${machineName} » devient libre`,
-    machine_running_unattended: `quand « ${machineName} » tourne sans personne dans l'atelier`,
-    air_above_threshold: `quand la mesure près de « ${machineName} » dépasse ${t.value} ${
+  let when: string;
+  if (t.type === "reminder_at") {
+    when = `le ${formatReminderDate(t.at)}`;
+  } else if (t.type === "machine_becomes_free") {
+    when = `quand « ${machineName} » devient libre`;
+  } else if (t.type === "machine_running_unattended") {
+    when = `quand « ${machineName} » tourne sans personne dans l'atelier`;
+  } else {
+    when = `quand la mesure près de « ${machineName} » dépasse ${t.value} ${
       t.unit ? UNIT_LABEL[t.unit] : ""
-    }`.trim(),
-  }[t.type];
+    }`.trim();
+  }
   return `Vous serez prévenu ${when} : « ${rule.action.message} ». Cette règle envoie uniquement une notification.`;
 }

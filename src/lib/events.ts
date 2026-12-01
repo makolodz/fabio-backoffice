@@ -22,10 +22,21 @@ export type AlertCreatedEvent = {
   at: string;
 };
 
+// Une règle dictée s'est déclenchée : envoyé seulement au membre propriétaire de la règle.
+export type RuleNotificationEvent = {
+  type: "notification";
+  memberId: string;
+  notificationId: string;
+  ruleId: string;
+  body: string;
+  at: string;
+};
+
 export type FabioEvent =
   | MachineStateEvent
   | ReservationChangedEvent
-  | AlertCreatedEvent;
+  | AlertCreatedEvent
+  | RuleNotificationEvent;
 
 // Bus en mémoire : suffisant pour un seul processus Next (un seul serveur).
 // Si le back-office passe sur plusieurs instances, remplacer par LISTEN/NOTIFY.

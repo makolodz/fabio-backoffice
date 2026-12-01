@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { jsonError } from "@/lib/auth";
 import { publish } from "@/lib/events";
 import { checkWorkerToken } from "@/lib/worker-auth";
+import { onMachineState } from "@/lib/rules/engine";
 
 const body = z.object({
   machineId: z.uuid(),
@@ -25,6 +26,11 @@ export async function POST(req: Request) {
   if (!machine) return jsonError(404, "Machine inconnue");
 
   const at = d.at ? new Date(d.at) : new Date();
+  const prev = await prisma.machineState.findFirst({
+    where: { machineId: d.machineId },
+    orderBy: { at: "desc" },
+    select: { state: true },
+  });
   await prisma.machineState.create({
     data: {
       machineId: d.machineId,
@@ -42,5 +48,7 @@ export async function POST(req: Request) {
     simulated: d.simulated,
     at: at.toISOString(),
   });
+  // Règles dictées (notification seulement) : « la machine devient libre ».
+  await onMachineState(d.machineId, prev?.state ?? null, d.state);
   return new Response(null, { status: 204 });
 }

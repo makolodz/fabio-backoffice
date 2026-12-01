@@ -1,8 +1,10 @@
 import { requireAuth } from "@/lib/auth";
 import { subscribe, type FabioEvent } from "@/lib/events";
 
-// Qui a le droit de recevoir quel événement : les alertes sont pour le fabmanager.
-function allowed(event: FabioEvent, member: { role: string }) {
+// Qui a le droit de recevoir quel événement : les alertes sont pour le fabmanager,
+// une notification de règle seulement pour le membre à qui appartient la règle.
+function allowed(event: FabioEvent, member: { id: string; role: string }) {
+  if (event.type === "notification") return event.memberId === member.id;
   if (member.role === "fabmanager") return true;
   return event.type !== "alert_created";
 }
