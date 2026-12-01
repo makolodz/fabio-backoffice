@@ -38,6 +38,7 @@ export default function SeuilsPage() {
   const alerts = useApi<Alert[]>("/alerts");
   const machines = useApi<Machine[]>("/machines");
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
 
   useEventStream((e) => {
     if (e.type === "alert_created") void alerts.reload();
@@ -100,6 +101,62 @@ export default function SeuilsPage() {
                 </div>
                 {s.silent ? <Badge tone="gray">Capteur muet</Badge> : <Badge tone="green">En ligne</Badge>}
               </div>
+              <p className="mt-1 text-sm text-foreground/70">
+                Machine : {machines.data?.find((m) => m.id === s.machineId)?.name ?? "atelier (aucune)"}
+              </p>
+              {editing === s.id ? (
+                <form
+                  className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border-2 border-ink bg-cream p-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget);
+                    void run(async () => {
+                      await api(`/sensors/${s.id}`, {
+                        method: "PATCH",
+                        json: { kind: f.get("kind"), mqttTopic: f.get("topic"), machineId: f.get("machineId") || null },
+                      });
+                      setEditing(null);
+                    });
+                  }}
+                >
+                  <select name="kind" defaultValue={s.kind} aria-label="Type" className={input}>
+                    {Object.entries(KIND).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                  <input name="topic" required defaultValue={s.mqttTopic} aria-label="Topic MQTT" className={`${input} w-56`} />
+                  <select name="machineId" defaultValue={s.machineId ?? ""} aria-label="Machine" className={input}>
+                    <option value="">Atelier (aucune machine)</option>
+                    {machines.data?.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button className={btnPrimary}>Enregistrer</button>
+                  <button type="button" className={btn} onClick={() => setEditing(null)}>
+                    Annuler
+                  </button>
+                </form>
+              ) : (
+                <div className="mt-2 flex gap-2">
+                  <button type="button" className={btn} onClick={() => setEditing(s.id)}>
+                    Modifier le capteur
+                  </button>
+                  <button
+                    type="button"
+                    className={btnDanger}
+                    onClick={() => {
+                      if (!confirm(`Supprimer le capteur ${s.mqttTopic} ? Ses mesures, seuils et alertes seront supprimés.`)) return;
+                      void run(() => api(`/sensors/${s.id}`, { method: "DELETE" }));
+                    }}
+                  >
+                    Supprimer
+                  </button>
+                </div>
+              )}
               <p className="mt-2 text-sm">
                 {s.last ? (
                   <>

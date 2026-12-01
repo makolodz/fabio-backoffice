@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, useApi } from "@/lib/client/api";
-import { Badge, btnDanger, btnPrimary, Card, ErrorText, input, PageTitle } from "@/components/ui";
+import { Badge, btn, btnDanger, btnPrimary, Card, ErrorText, input, PageTitle } from "@/components/ui";
 
 type Trigger = { type: string; machine_id?: string; value?: number; unit?: string; at?: string };
 type Rule = {
@@ -35,6 +35,7 @@ export default function RulesPage() {
   const machines = useApi<Machine[]>("/machines");
   const [type, setType] = useState<string>(TYPES[0][0]);
   const [err, setErr] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
 
   const machineName = (id?: string) => machines.data?.find((m) => m.id === id)?.name ?? "—";
 
@@ -124,17 +125,53 @@ export default function RulesPage() {
                 {" → "}« {r.rule.action.message} »
               </p>
               <p className="mt-1 text-xs text-foreground/60">{r.sourcePhrase}</p>
-              {r.mine && (
-                <button
-                  className={`${btnDanger} mt-3`}
-                  onClick={() =>
-                    void api(`/rules/${r.id}`, { method: "DELETE" })
-                      .then(() => rules.reload())
-                      .catch((e: Error) => setErr(e.message))
-                  }
+              {editing === r.id ? (
+                <form
+                  className="mt-3 flex flex-wrap items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget);
+                    setErr("");
+                    void api(`/admin/rules/${r.id}`, {
+                      method: "PATCH",
+                      json: {
+                        message: f.get("message"),
+                        ...(t.type === "air_above_threshold" ? { value: Number(f.get("value")) } : {}),
+                      },
+                    })
+                      .then(() => {
+                        setEditing(null);
+                        return rules.reload();
+                      })
+                      .catch((e: Error) => setErr(e.message));
+                  }}
                 >
-                  Supprimer
-                </button>
+                  {t.type === "air_above_threshold" && (
+                    <input name="value" type="number" step="any" required defaultValue={t.value} aria-label="Valeur" className={`${input} w-24`} />
+                  )}
+                  <input name="message" required maxLength={200} defaultValue={r.rule.action.message} aria-label="Message" className={`${input} w-64`} />
+                  <button className={btnPrimary}>Enregistrer</button>
+                  <button type="button" className={btn} onClick={() => setEditing(null)}>
+                    Annuler
+                  </button>
+                </form>
+              ) : (
+                <div className="mt-3 flex gap-2">
+                  <button className={btn} onClick={() => setEditing(r.id)}>
+                    Modifier
+                  </button>
+                  <button
+                    className={btnDanger}
+                    onClick={() => {
+                      if (!r.mine && !confirm(`Supprimer la règle de ${r.owner} ?`)) return;
+                      void api(`/admin/rules/${r.id}`, { method: "DELETE" })
+                        .then(() => rules.reload())
+                        .catch((e: Error) => setErr(e.message));
+                    }}
+                  >
+                    Supprimer
+                  </button>
+                </div>
               )}
             </Card>
           );

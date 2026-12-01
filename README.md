@@ -28,20 +28,21 @@ Jeton de session opaque (haché en base). Web : cookie `httpOnly`. Mobile : en-t
 | Route | Qui | Rôle |
 |---|---|---|
 | `POST /api/auth/register`, `/login`, `/logout`, `GET /api/me` | tous | Compte et session |
-| `GET /api/members`, `PATCH /api/members/[id]` | fabmanager | Valider / désactiver un membre |
+| `GET/POST /api/members`, `PATCH/DELETE /api/members/[id]` | fabmanager | CRUD des membres : créer, valider / désactiver, nom, e-mail, rôle, mot de passe, suppression avec ses données (RGPD) |
 | `GET /api/machines` | connecté | Machines, état (« inconnu » si plus de mesure récente), modèle (groupe), état réel de la prise |
-| `POST /api/machines`, `PATCH /api/machines/[id]` | fabmanager | Déclarer une machine, la rattacher à un modèle (machines identiques) |
+| `POST /api/machines`, `PATCH/DELETE /api/machines/[id]`, `POST /api/machines/import` | fabmanager | CRUD des machines (nom, type, modèle partagé), import CSV (`public/exemples/machines-generiques.csv`) |
 | `POST /api/machines/[id]/plug` | fabmanager | Allumer / éteindre la prise (ordre pour le terminal, retour d'état par `machine_state.plugOn`) |
 | `GET /api/machines/[id]/history?range=24h\|7d` | connecté | Historique moyenné des capteurs de la machine (graphiques de l'appli) |
 | `GET/PUT /api/settings/closure` | lecture : connecté, réglage : fabmanager | Fermeture planifiée des prises (économies d'énergie) |
 | `POST /api/pairing`, `GET /api/devices`, `GET /api/terminal` | fabmanager | Appairage Zigbee, appareils détectés avec leurs capacités, état du terminal |
-| `GET/POST /api/admin/rules` | fabmanager | Moteur de règles « si … alors notifier » configurable depuis le back-office |
+| `GET/POST /api/admin/rules`, `PATCH/DELETE /api/admin/rules/[id]` | fabmanager | Moteur de règles « si … alors notifier » : créer, modifier, supprimer (toutes les règles) |
 | `POST /api/push-tokens` | connecté | Jeton Expo Push du téléphone |
 | `GET /api/stream` | connecté | Flux SSE : `machine_state`, `reservation_changed`, `command_changed`, `notification` (au seul destinataire), `alert_created` (fabmanager) |
-| `GET/POST /api/reservations`, `DELETE /api/reservations/[id]` | connecté | Réservations (pas de chevauchement : contrainte en base). `model` au lieu de `machineId` : une unité libre du modèle est attribuée |
+| `GET/POST /api/reservations`, `DELETE /api/reservations/[id]` | connecté | Réservations (pas de chevauchement : contrainte en base). `model` au lieu de `machineId` : une unité libre du modèle est attribuée. Le fabmanager peut réserver pour un membre (`memberId`) |
+| `PATCH /api/reservations/[id]` | fabmanager | Déplacer une réservation (machine, horaires) |
 | `GET /api/notifications` | connecté | Notifications du membre |
 | `GET/POST /api/rules`, `POST /api/rules/dictate`, `POST /api/rules/[id]/confirm`, `DELETE /api/rules/[id]` | connecté | Règles dictées (IA, schéma strict, notification seule) |
-| `GET/POST /api/sensors`, `/api/thresholds`, `PATCH/DELETE /api/thresholds/[id]` | fabmanager | Capteurs et seuils d'alerte |
+| `GET/POST /api/sensors`, `PATCH/DELETE /api/sensors/[id]`, `/api/thresholds`, `PATCH/DELETE /api/thresholds/[id]` | fabmanager | CRUD des capteurs et des seuils d'alerte |
 | `GET /api/alerts`, `POST /api/alerts/[id]/ack`, `GET /api/history` | fabmanager | Alertes et historique |
 | `GET /api/stock-items` | connecté | Inventaire des matières premières (catégorie, unité), en lecture pour les makers |
 | `POST /api/stock-items`, `PATCH/DELETE /api/stock-items/[id]` | fabmanager | Saisie de l'inventaire |

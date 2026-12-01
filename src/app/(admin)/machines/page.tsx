@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, useApi, useEventStream } from "@/lib/client/api";
-import { Badge, btn, btnPrimary, Card, ErrorText, formatDate, input, PageTitle } from "@/components/ui";
+import { Badge, btn, btnDanger, btnPrimary, Card, ErrorText, formatDate, input, PageTitle } from "@/components/ui";
 
 type Machine = {
   id: string;
@@ -37,10 +37,32 @@ const KIND: Record<string, string> = {
   autre: "Autre",
 };
 
+const KIND_ALIASES: Record<string, "printer3d" | "laser" | "autre"> = {
+  printer3d: "printer3d",
+  "imprimante 3d": "printer3d",
+  imprimante: "printer3d",
+  laser: "laser",
+  "découpeuse laser": "laser",
+  autre: "autre",
+};
+
+/** CSV « nom;type;modele » (séparateur ; ou ,), première ligne d'en-tête facultative. */
+function parseMachinesCsv(text: string) {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const sep = (lines[0] ?? "").includes(";") ? ";" : ",";
+  const rows = lines.map((l) => l.split(sep).map((c) => c.trim().replace(/^"|"$/g, "")));
+  if (rows[0] && /^nom$|^name$/i.test(rows[0][0])) rows.shift();
+  return rows.flatMap(([name, kind, model]) => {
+    const k = KIND_ALIASES[(kind ?? "").toLowerCase()];
+    return name && k ? [{ name, kind: k, model: model || null }] : [];
+  });
+}
+
 export default function MachinesPage() {
   const { data, error, reload, setData } = useApi<Machine[]>("/machines");
   const [actionError, setActionError] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
   // Ordres de prise en cours : machineId -> état demandé (en attente du retour réel).
   const [pending, setPending] = useState<Record<string, boolean>>({});
 
@@ -131,10 +153,47 @@ export default function MachinesPage() {
         </datalist>
         <button className={btnPrimary}>Ajouter la machine</button>
       </form>
-      <p className="-mt-6 mb-8 text-sm text-foreground/60">
+      <p className="-mt-6 mb-4 text-sm text-foreground/60">
         Les machines qui ont le même modèle apparaissent comme un seul groupe dans l’appli : un maker réserve « une
         Prusa MK4 » et Fabio lui attribue une unité libre.
       </p>
+      <Card className="mb-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-60 flex-1">
+            <h2 className="font-black">Importer des machines (CSV)</h2>
+            <p className="text-sm text-foreground/70">
+              Colonnes <code>nom;type;modele</code> — type : <code>printer3d</code>, <code>laser</code> ou{" "}
+              <code>autre</code>. Les noms déjà présents sont ignorés.{" "}
+              <a href="/exemples/machines-generiques.csv" download className="font-bold underline">
+                Télécharger l’exemple (machines génériques)
+              </a>
+            </p>
+          </div>
+          <label className={`${btnPrimary} cursor-pointer`}>
+            Choisir un fichier…
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                void run(async () => {
+                  const rows = parseMachinesCsv(await file.text());
+                  if (rows.length === 0) throw new Error("Aucune ligne valide dans le fichier.");
+                  const r = await api<{ created: number; skipped: number }>("/machines/import", {
+                    method: "POST",
+                    json: { machines: rows },
+                  });
+                  setNotice(`${r.created} machine(s) importée(s)${r.skipped ? `, ${r.skipped} déjà présente(s)` : ""}.`);
+                });
+              }}
+            />
+          </label>
+        </div>
+        {notice && <p className="mt-3 rounded-2xl border-2 border-ink bg-green px-3 py-1.5 text-sm font-bold">{notice}</p>}
+      </Card>
 
       <div className="space-y-8">
         {[...groups.entries()].map(([key, machines]) => {
@@ -209,33 +268,59 @@ export default function MachinesPage() {
                       </div>
                       {editing === m.id ? (
                         <form
-                          className="mt-3 flex flex-wrap gap-2"
+                          className="mt-3 grid gap-2"
                           onSubmit={(e) => {
                             e.preventDefault();
-                            const v = String(new FormData(e.currentTarget).get("model") ?? "").trim();
+                            const f = new FormData(e.currentTarget);
                             void run(async () => {
-                              await api(`/machines/${m.id}`, { method: "PATCH", json: { model: v || null } });
+                              await api(`/machines/${m.id}`, {
+                                method: "PATCH",
+                                json: {
+                                  name: f.get("name"),
+                                  kind: f.get("kind"),
+                                  model: String(f.get("model") ?? "").trim() || null,
+                                },
+                              });
                               setEditing(null);
                             });
                           }}
                         >
+                          <input name="name" required defaultValue={m.name} aria-label="Nom" className={input} autoFocus />
+                          <select name="kind" defaultValue={m.kind} aria-label="Type" className={input}>
+                            <option value="printer3d">Imprimante 3D</option>
+                            <option value="laser">Découpeuse laser</option>
+                            <option value="autre">Autre</option>
+                          </select>
                           <input
                             name="model"
                             list="machine-models"
                             defaultValue={m.model ?? ""}
-                            placeholder="Modèle (vide = seule)"
-                            className={`${input} w-44`}
-                            autoFocus
+                            placeholder="Modèle partagé (vide = machine seule)"
+                            aria-label="Modèle"
+                            className={input}
                           />
-                          <button className={btnPrimary}>OK</button>
-                          <button type="button" className={btn} onClick={() => setEditing(null)}>
-                            Annuler
-                          </button>
+                          <div className="flex gap-2">
+                            <button className={btnPrimary}>Enregistrer</button>
+                            <button type="button" className={btn} onClick={() => setEditing(null)}>
+                              Annuler
+                            </button>
+                          </div>
                         </form>
                       ) : (
-                        <button className={`${btn} mt-3`} onClick={() => setEditing(m.id)}>
-                          {m.model ? "Changer de modèle" : "Grouper avec un modèle"}
-                        </button>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button className={btn} onClick={() => setEditing(m.id)}>
+                            Modifier
+                          </button>
+                          <button
+                            className={btnDanger}
+                            onClick={() => {
+                              if (!confirm(`Supprimer « ${m.name} » ? Ses réservations seront supprimées, ses capteurs détachés.`)) return;
+                              void run(() => api(`/machines/${m.id}`, { method: "DELETE" }));
+                            }}
+                          >
+                            Supprimer
+                          </button>
+                        </div>
                       )}
                     </Card>
                   );

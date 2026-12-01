@@ -9,6 +9,8 @@ const createBody = z
   .object({
     machineId: z.uuid().optional(),
     model: z.string().trim().min(1).max(100).optional(),
+    // Le fabmanager peut réserver pour un membre (sinon : pour soi).
+    memberId: z.uuid().optional(),
     startsAt: z.iso.datetime({ offset: true }),
     endsAt: z.iso.datetime({ offset: true }),
   })
@@ -76,6 +78,11 @@ export async function POST(req: Request) {
   const parsed = createBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(400, "Données invalides");
   const { machineId, model, startsAt, endsAt } = parsed.data;
+  if (parsed.data.memberId && auth.role !== "fabmanager") return jsonError(403, "Réservé au fabmanager");
+  const memberId = parsed.data.memberId ?? auth.id;
+  if (memberId !== auth.id && !(await prisma.member.findUnique({ where: { id: memberId } }))) {
+    return jsonError(404, "Membre inconnu");
+  }
 
   if (new Date(endsAt) <= new Date()) {
     return jsonError(400, "Le créneau est dans le passé");
@@ -93,7 +100,7 @@ export async function POST(req: Request) {
       const created = await prisma.reservation.create({
         data: {
           machineId: machine.id,
-          memberId: auth.id,
+          memberId,
           startsAt: new Date(startsAt),
           endsAt: new Date(endsAt),
         },

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, useApi } from "@/lib/client/api";
-import { Badge, btnDanger, btnPrimary, Card, ErrorText, formatDate, input, PageTitle } from "@/components/ui";
+import { Badge, btn, btnDanger, btnPrimary, Card, ErrorText, formatDate, input, PageTitle } from "@/components/ui";
 
 type Item = {
   id: string;
@@ -31,6 +31,7 @@ function totals(items: Item[]) {
 export default function StocksPage() {
   const { data, error, reload } = useApi<Item[]>("/stock-items");
   const [actionError, setActionError] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
 
   async function run(fn: () => Promise<unknown>) {
     setActionError("");
@@ -139,7 +140,39 @@ export default function StocksPage() {
                   <span className="text-sm font-bold text-foreground/60">{totals(items)}</span>
                 </div>
                 <ul className="divide-y-2 divide-soft">
-                  {items.map((i) => (
+                  {items.map((i) =>
+                    editing === i.id ? (
+                    <li key={i.id} className="py-2.5">
+                      <form
+                        className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-ink bg-cream p-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const f = new FormData(e.currentTarget);
+                          void run(async () => {
+                            await api(`/stock-items/${i.id}`, {
+                              method: "PATCH",
+                              json: {
+                                label: f.get("label"),
+                                category: text(f.get("category")),
+                                unit: text(f.get("unit")),
+                                alertBelow: num(f.get("alertBelow")),
+                              },
+                            });
+                            setEditing(null);
+                          });
+                        }}
+                      >
+                        <input name="label" required defaultValue={i.label} aria-label="Article" className={`${input} w-48`} />
+                        <input name="category" list="stock-categories" defaultValue={i.category ?? ""} placeholder="Catégorie" aria-label="Catégorie" className={`${input} w-32`} />
+                        <input name="unit" list="stock-units" defaultValue={i.unit ?? ""} placeholder="Unité" aria-label="Unité" className={`${input} w-20`} />
+                        <input name="alertBelow" type="number" min="0" step="any" defaultValue={i.alertBelow ?? ""} placeholder="Alerte sous" aria-label="Alerte sous" className={`${input} w-24`} />
+                        <button className={btnPrimary}>OK</button>
+                        <button type="button" className={btn} onClick={() => setEditing(null)}>
+                          Annuler
+                        </button>
+                      </form>
+                    </li>
+                    ) : (
                     <li key={i.id} className="flex flex-wrap items-center gap-3 py-2.5">
                       <div className="min-w-40 flex-1">
                         <p className="font-bold">
@@ -168,6 +201,9 @@ export default function StocksPage() {
                         />
                         <span className="w-14 text-sm font-bold text-foreground/70">{i.unit ?? ""}</span>
                       </label>
+                      <button className={btn} onClick={() => setEditing(i.id)}>
+                        Modifier
+                      </button>
                       <button
                         className={btnDanger}
                         onClick={() => {
@@ -179,7 +215,8 @@ export default function StocksPage() {
                         Supprimer
                       </button>
                     </li>
-                  ))}
+                    ),
+                  )}
                 </ul>
               </Card>
             </section>
