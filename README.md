@@ -69,7 +69,7 @@ Jeton de session opaque (haché en base). Web : cookie `httpOnly`. Mobile : en-t
 Le serveur envoie les notifications des règles et des alertes de sécurité au service Expo Push
 (`src/lib/push.ts`), avec les jetons enregistrés par l'appli. **Android exige Firebase (FCM)** :
 
-1. Créer un projet sur console.firebase.google.com, y ajouter une appli Android `com.maxiko.fabio`.
+1. Créer un projet sur console.firebase.google.com, y ajouter une appli Android `fr.maxiko.fabio`.
 2. Télécharger `google-services.json` dans `mobile/` et ajouter `"googleServicesFile": "./google-services.json"` sous `android` dans `mobile/app.json`.
 3. Firebase > Paramètres > Comptes de service > « Générer une clé privée » (JSON), puis `eas credentials` > Android > Google Service Account > FCM V1 : téléverser ce fichier. **Ne jamais le committer.**
 4. Rebuild de l'APK (`eas build -p android --profile preview`).
