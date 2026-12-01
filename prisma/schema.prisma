@@ -81,12 +81,16 @@ model Machine {
   id                 String      @id @default(uuid()) @db.Uuid
   name               String
   kind               MachineKind
+  // Modèle commun à plusieurs machines identiques (ex. « Prusa MK4 ») : elles sont
+  // présentées comme un seul groupe et une réservation prend une unité libre.
+  model              String?
 
   states       MachineState[]
   reservations Reservation[]
   sensors      Sensor[]
   relayEvents  RelayEvent[]
 
+  @@index([model])
   @@map("machine")
 }
 
@@ -215,6 +219,9 @@ model Notification {
 model StockItem {
   id         String   @id @default(uuid()) @db.Uuid
   label      String
+  // Catégorie de matière (filament, bois, acrylique…) et unité de la quantité (kg, plaques…).
+  category   String?
+  unit       String?
   quantity   Decimal  @db.Decimal(12, 3) // saisi à la main
   alertBelow Decimal? @map("alert_below") @db.Decimal(12, 3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz

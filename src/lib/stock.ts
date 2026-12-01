@@ -1,6 +1,8 @@
 export function serializeStockItem(i: {
   id: string;
   label: string;
+  category: string | null;
+  unit: string | null;
   quantity: unknown;
   alertBelow: unknown;
   updatedAt: Date;
@@ -10,6 +12,8 @@ export function serializeStockItem(i: {
   return {
     id: i.id,
     label: i.label,
+    category: i.category,
+    unit: i.unit,
     quantity,
     alertBelow,
     // Stock bas : sous le seuil d'alerte de l'article (S2).

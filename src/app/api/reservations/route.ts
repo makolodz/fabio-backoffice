@@ -3,14 +3,20 @@ import { prisma } from "@/lib/db";
 import { jsonError, requireAuth } from "@/lib/auth";
 import { publish } from "@/lib/events";
 
+// On réserve soit une machine précise (machineId), soit « une unité libre » d'un modèle
+// partagé par plusieurs machines identiques (model) : le serveur choisit alors l'unité.
 const createBody = z
   .object({
-    machineId: z.uuid(),
+    machineId: z.uuid().optional(),
+    model: z.string().trim().min(1).max(100).optional(),
     startsAt: z.iso.datetime({ offset: true }),
     endsAt: z.iso.datetime({ offset: true }),
   })
   .refine((d) => new Date(d.endsAt) > new Date(d.startsAt), {
     message: "La fin doit être après le début",
+  })
+  .refine((d) => (d.machineId ? 1 : 0) + (d.model ? 1 : 0) === 1, {
+    message: "Indiquer une machine ou un modèle",
   });
 
 const listQuery = z.object({
@@ -69,30 +75,39 @@ export async function POST(req: Request) {
   if (auth instanceof Response) return auth;
   const parsed = createBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(400, "Données invalides");
-  const { machineId, startsAt, endsAt } = parsed.data;
+  const { machineId, model, startsAt, endsAt } = parsed.data;
 
   if (new Date(endsAt) <= new Date()) {
     return jsonError(400, "Le créneau est dans le passé");
   }
-  const machine = await prisma.machine.findUnique({ where: { id: machineId } });
-  if (!machine) return jsonError(404, "Machine inconnue");
+  const candidates = await prisma.machine.findMany({
+    where: machineId ? { id: machineId } : { model },
+    orderBy: { name: "asc" },
+  });
+  if (candidates.length === 0) return jsonError(404, "Machine inconnue");
 
-  try {
-    const created = await prisma.reservation.create({
-      data: {
-        machineId,
-        memberId: auth.id,
-        startsAt: new Date(startsAt),
-        endsAt: new Date(endsAt),
-      },
-    });
-    publish({ type: "reservation_changed", machineId });
-    return Response.json(created, { status: 201 });
-  } catch (e) {
-    // L'anti-chevauchement est garanti par la base (contrainte d'exclusion).
-    if (isOverlapError(e)) {
-      return jsonError(409, "Cette machine est déjà réservée sur ce créneau");
+  // On essaie chaque unité dans l'ordre : la première libre est prise. La base reste
+  // seule juge du chevauchement (contrainte d'exclusion), même si deux membres réservent en même temps.
+  for (const machine of candidates) {
+    try {
+      const created = await prisma.reservation.create({
+        data: {
+          machineId: machine.id,
+          memberId: auth.id,
+          startsAt: new Date(startsAt),
+          endsAt: new Date(endsAt),
+        },
+      });
+      publish({ type: "reservation_changed", machineId: machine.id });
+      return Response.json({ ...created, machineName: machine.name }, { status: 201 });
+    } catch (e) {
+      if (!isOverlapError(e)) throw e;
     }
-    throw e;
   }
+  return jsonError(
+    409,
+    model
+      ? `Toutes les machines « ${model} » sont déjà réservées sur ce créneau`
+      : "Cette machine est déjà réservée sur ce créneau",
+  );
 }

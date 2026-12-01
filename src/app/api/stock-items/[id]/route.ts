@@ -7,6 +7,8 @@ import { isUuid } from "@/lib/validate";
 const patchBody = z
   .object({
     label: z.string().trim().min(1).max(100).optional(),
+    category: z.string().trim().max(50).nullable().optional(),
+    unit: z.string().trim().max(20).nullable().optional(),
     quantity: z.number().finite().nonnegative().optional(),
     alertBelow: z.number().finite().nonnegative().nullable().optional(),
   })
@@ -19,7 +21,13 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/stock-items/[i
   if (!isUuid(id)) return jsonError(404, "Article introuvable");
   const parsed = patchBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(400, "Données invalides");
-  const item = await prisma.stockItem.update({ where: { id }, data: parsed.data }).catch(() => null);
+  const d = parsed.data;
+  const data = {
+    ...d,
+    ...(d.category !== undefined ? { category: d.category || null } : {}),
+    ...(d.unit !== undefined ? { unit: d.unit || null } : {}),
+  };
+  const item = await prisma.stockItem.update({ where: { id }, data }).catch(() => null);
   if (!item) return jsonError(404, "Article introuvable");
   return Response.json(serializeStockItem(item));
 }

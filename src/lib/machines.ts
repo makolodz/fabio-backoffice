@@ -8,6 +8,8 @@ export type MachineView = {
   id: string;
   name: string;
   kind: string;
+  /** Modèle partagé par des machines identiques (null = machine seule). */
+  model: string | null;
   state: "free" | "running" | "fault" | "unknown";
   powerW: number | null;
   stateAt: string | null;
@@ -28,6 +30,7 @@ export async function listMachines(): Promise<MachineView[]> {
       id: m.id,
       name: m.name,
       kind: m.kind,
+      model: m.model,
       state: stale ? "unknown" : last.state,
       powerW: stale || last.powerW === null ? null : Number(last.powerW),
       stateAt: last ? last.at.toISOString() : null,
