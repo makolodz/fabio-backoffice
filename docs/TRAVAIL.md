@@ -43,6 +43,8 @@ Une tâche n'est finie que si, pour le dépôt touché :
 | `worker` | `pnpm typecheck`, `pnpm test` | Le scénario passe avec l'émulateur (`pnpm cmd ...`) |
 | `landing` | `pnpm build` | La page s'affiche, Lighthouse relevé si le design change |
 
+**CI** : chaque dépôt a un workflow GitHub Actions (`.github/workflows/ci.yml`) qui relance ces commandes à chaque push et chaque pull request, plus une recherche de secrets (gitleaks) sur tout l'historique. Une CI rouge se corrige avant de continuer. La clé cliente Firebase de `mobile/google-services.json` est volontairement exclue du scan (`mobile/.gitleaks.toml`).
+
 Et dans tous les cas :
 - Les invariants de sécurité de `PROJET.md` sont toujours vrais.
 - Aucun secret dans le diff.
