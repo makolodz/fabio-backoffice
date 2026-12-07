@@ -1,6 +1,7 @@
 # Back-office Fabio (Next.js + Prisma) pour Coolify.
 FROM node:25-alpine AS base
-RUN corepack enable
+# Node 24+ n'embarque plus corepack : on l'installe (il lit packageManager dans package.json).
+RUN npm install -g --force corepack && corepack enable
 WORKDIR /app
 
 FROM base AS build

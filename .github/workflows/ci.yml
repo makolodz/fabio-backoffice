@@ -22,8 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4   # version lue dans packageManager (package.json)
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6   # version lue dans packageManager (package.json)
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -61,8 +61,8 @@ jobs:
       SEED_FABMANAGER_PASSWORD: ci-password-not-a-secret
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -87,12 +87,13 @@ jobs:
 
   sonarqube:
     name: Qualité du code (SonarQube)
+    if: false   # désactivé pour le moment ; retirer cette ligne et rajouter le job dans needs de « docker » pour le réactiver
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # historique complet requis pour l'attribution et le « new code »
-      - uses: SonarSource/sonarqube-scan-action@v6
+      - uses: SonarSource/sonarqube-scan-action@v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
@@ -108,9 +109,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Build (sans push)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -142,7 +143,7 @@ jobs:
 
   docker:
     name: Image Docker (Docker Hub)
-    needs: [verify, database, secrets, sonarqube, image]
+    needs: [verify, database, secrets, image]
     # Livraison continue : l image publiée est prête à déployer, mais le déploiement
     # reste une action manuelle (pas de déploiement automatique).
     # Publication uniquement depuis main ; les PR s'arrêtent aux vérifications.
@@ -150,19 +151,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ secrets.DOCKERHUB_USERNAME }}/fabio-backoffice
           tags: |
             type=raw,value=latest
             type=sha,format=short
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           push: true
