@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # historique complet requis pour l'attribution et le « new code »
-      - uses: SonarSource/sonarqube-scan-action@v6
+      - uses: SonarSource/sonarqube-scan-action@v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
