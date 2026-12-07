@@ -1,5 +1,5 @@
 # Back-office Fabio (Next.js + Prisma) pour Coolify.
-FROM node:24-alpine AS base
+FROM node:25-alpine AS base
 RUN corepack enable
 WORKDIR /app
 
