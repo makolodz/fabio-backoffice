@@ -21,7 +21,7 @@ jobs:
     name: Lint, types, tests et build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4   # version lue dans packageManager (package.json)
       - uses: actions/setup-node@v4
         with:
@@ -60,7 +60,7 @@ jobs:
       SEED_FABMANAGER_EMAIL: ci@example.com
       SEED_FABMANAGER_PASSWORD: ci-password-not-a-secret
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -79,7 +79,7 @@ jobs:
     name: Recherche de secrets (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: gitleaks sur tout l'historique
@@ -89,7 +89,7 @@ jobs:
     name: Qualité du code (SonarQube)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # historique complet requis pour l'attribution et le « new code »
       - uses: SonarSource/sonarqube-scan-action@v6
@@ -107,7 +107,7 @@ jobs:
     name: Build et test de l'image Docker
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v3
       - name: Build (sans push)
         uses: docker/build-push-action@v6
@@ -149,7 +149,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v4
         with:
