@@ -1,5 +1,5 @@
 # Back-office Fabio (Next.js + Prisma) pour Coolify.
-FROM node:22-alpine AS base
+FROM node:24-alpine AS base
 RUN corepack enable
 WORKDIR /app
 
@@ -12,7 +12,9 @@ RUN pnpm prisma generate
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm build
 
 FROM base AS run
-ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+# Version exposée par /health, fournie par le pipeline (SHA du commit).
+ARG APP_VERSION=dev
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 APP_VERSION=$APP_VERSION
 COPY --from=build /app /app
 EXPOSE 3000
 # Migrations (idempotentes) puis seed (fabmanager + machines, idempotent) puis serveur.
