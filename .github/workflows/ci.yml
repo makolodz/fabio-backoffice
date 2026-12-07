@@ -38,6 +38,43 @@ jobs:
           AUTH_SECRET: ci
           WORKER_API_TOKEN: ci
 
+  database:
+    name: Migrations et seed (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Valeurs de test uniquement : la base est éphémère.
+      SEED_FABMANAGER_EMAIL: ci@example.com
+      SEED_FABMANAGER_PASSWORD: ci-password-not-a-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm prisma generate
+      - name: Appliquer les migrations
+        run: pnpm prisma migrate deploy
+      - name: Seed, deux fois (il doit être idempotent)
+        run: |
+          pnpm prisma db seed
+          pnpm prisma db seed
+
   secrets:
     name: Recherche de secrets (gitleaks)
     runs-on: ubuntu-latest
@@ -66,9 +103,46 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
 
+  image:
+    name: Build et test de l'image Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build (sans push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: fabio-backoffice:ci
+          build-args: APP_VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Démarrer l'image avec PostgreSQL et interroger /health
+        run: |
+          docker network create ci
+          docker run -d --name db --network ci \
+            -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=ci postgres:16-alpine
+          until docker exec db pg_isready -U ci; do sleep 2; done
+          docker run -d --name app --network ci -p 3000:3000 \
+            -e DATABASE_URL=postgresql://ci:ci@db:5432/ci \
+            -e AUTH_SECRET=ci -e WORKER_API_TOKEN=ci \
+            -e SEED_FABMANAGER_EMAIL=ci@example.com \
+            -e SEED_FABMANAGER_PASSWORD=ci-password-not-a-secret \
+            fabio-backoffice:ci
+          for i in $(seq 1 30); do
+            BODY=$(curl -fsS --max-time 5 localhost:3000/health || true)
+            echo "[$i/30] $BODY"
+            [ "$(echo "$BODY" | jq -r '.version // empty')" = "${{ github.sha }}" ] && exit 0
+            sleep 5
+          done
+          docker logs app
+          echo "::error::/health ne renvoie pas la version attendue"
+          exit 1
+
   docker:
     name: Image Docker (Docker Hub)
-    needs: [verify, secrets, sonarqube]
+    needs: [verify, database, secrets, sonarqube, image]
     # Livraison continue : l image publiée est prête à déployer, mais le déploiement
     # reste une action manuelle (pas de déploiement automatique).
     # Publication uniquement depuis main ; les PR s'arrêtent aux vérifications.
