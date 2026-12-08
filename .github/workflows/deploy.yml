@@ -1,0 +1,61 @@
+name: Déployer (réutilisable)
+# Appelé par ci.yml pour la recette puis la production.
+# Les secrets COOLIFY_URL, COOLIFY_TOKEN, COOLIFY_APP_UUID et HEALTH_URL sont définis
+# PAR ENVIRONNEMENT GitHub (Settings > Environments), donc différents en recette et en production.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "recette ou production"
+        required: true
+        type: string
+      sha:
+        description: "SHA complet du commit dont l'image est déployée"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Déployer en ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      SHA: ${{ inputs.sha }}
+      IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/fabio-backoffice
+      COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+      COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+      COOLIFY_APP_UUID: ${{ secrets.COOLIFY_APP_UUID }}
+      HEALTH_URL: ${{ secrets.HEALTH_URL }}
+    steps:
+      - name: Pointer Coolify sur l'image de ce commit
+        run: |
+          TAG="sha-${SHA:0:7}"
+          curl -fsS -X PATCH "$COOLIFY_URL/api/v1/applications/$COOLIFY_APP_UUID" \
+            -H "Authorization: Bearer $COOLIFY_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"docker_registry_image_name\":\"$IMAGE\",\"docker_registry_image_tag\":\"$TAG\"}"
+
+      - name: Déclencher le déploiement
+        run: |
+          curl -fsS "$COOLIFY_URL/api/v1/deploy?uuid=$COOLIFY_APP_UUID&force=true" \
+            -H "Authorization: Bearer $COOLIFY_TOKEN"
+
+      - name: Attendre que /health renvoie la bonne version
+        run: |
+          for i in $(seq 1 30); do
+            BODY=$(curl -fsS --max-time 10 "$HEALTH_URL" || true)
+            echo "[$i/30] $BODY"
+            if [ "$(echo "$BODY" | jq -r '.version // empty')" = "$SHA" ]; then
+              echo "Déploiement vérifié : version $SHA en ligne."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::/health ne renvoie pas la version $SHA après 5 minutes"
+          exit 1
