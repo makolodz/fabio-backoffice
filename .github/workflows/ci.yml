@@ -87,7 +87,6 @@ jobs:
 
   sonarqube:
     name: Qualité du code (SonarQube)
-    if: false   # désactivé pour le moment ; retirer cette ligne et rajouter le job dans needs de « docker » pour le réactiver
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -143,7 +142,7 @@ jobs:
 
   docker:
     name: Image Docker (Docker Hub)
-    needs: [verify, database, secrets, image]
+    needs: [verify, database, secrets, sonarqube, image]
     # Livraison continue : l image publiée est prête à déployer, mais le déploiement
     # reste une action manuelle (pas de déploiement automatique).
     # Publication uniquement depuis main ; les PR s'arrêtent aux vérifications.
