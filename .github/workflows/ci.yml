@@ -18,7 +18,8 @@ env:
 
 jobs:
   verify:
-    name: Lint, types, tests et build
+    name: "2 · Lint, types, tests et build"
+    needs: sonarqube
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -39,7 +40,8 @@ jobs:
           WORKER_API_TOKEN: ci
 
   database:
-    name: Migrations et seed (PostgreSQL)
+    name: "2 · Migrations et seed (PostgreSQL)"
+    needs: sonarqube
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -76,7 +78,8 @@ jobs:
           pnpm prisma db seed
 
   secrets:
-    name: Recherche de secrets (gitleaks)
+    name: "2 · Recherche de secrets (gitleaks)"
+    needs: sonarqube
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -86,7 +89,7 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source=/repo --no-banner --redact
 
   sonarqube:
-    name: Qualité du code (SonarQube)
+    name: "1 · Qualité du code (SonarQube)"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -104,7 +107,8 @@ jobs:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
 
   image:
-    name: Build et test de l'image Docker
+    name: "3 · Build et test de l'image Docker"
+    needs: [verify, database, secrets]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -141,8 +145,8 @@ jobs:
           exit 1
 
   docker:
-    name: Image Docker (Docker Hub)
-    needs: [verify, database, secrets, sonarqube, image]
+    name: "4 · Image Docker (Docker Hub)"
+    needs: image
     # Livraison continue : l image publiée est prête à déployer, mais le déploiement
     # reste une action manuelle (pas de déploiement automatique).
     # Publication uniquement depuis main ; les PR s'arrêtent aux vérifications.
