@@ -43,7 +43,7 @@ Après un changement de `prisma/schema.prisma` : `pnpm prisma migrate dev --name
 - Une réservation passe par la base : en cas de conflit, répondre **409**, ne pas ajouter de contrôle concurrent côté code.
 - Publier un événement SSE (`publish`) quand l'état visible par les écrans change (machine, réservation, notification).
 - L'IA : sortie toujours validée par `rule-schema.ts` ; une règle dictée ne peut que notifier. Ne jamais appeler Groq depuis le navigateur.
-- Les migrations sont appliquées **au démarrage du conteneur** (`prisma migrate deploy` puis seed) : toute migration doit être sûre à rejouer sur la prod et ne pas supprimer de données sans accord.
+- Les migrations ne tournent **plus au démarrage** de l’application : le pipeline publie une image `maximekolodz/fabio-backoffice:migrate` (`prisma migrate deploy` puis seed) à lancer **avant chaque déploiement** qui change le schéma, depuis une machine qui atteint la base (VPN) : `docker run --rm -e DATABASE_URL=... -e SEED_FABMANAGER_EMAIL=... -e SEED_FABMANAGER_PASSWORD=... maximekolodz/fabio-backoffice:migrate`. Toute migration doit être sûre à rejouer sur la prod et ne pas supprimer de données sans accord.
 - **Déploiement manuel** : après un push, cliquer Deploy dans Coolify (https://fabioffice.maxiko.fr), puis tester la modification en prod.
 - Tests : `pnpm test` (validation du schéma de règles IA). Ajouter un test quand une logique pure est ajoutée.
 
