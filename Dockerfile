@@ -12,11 +12,34 @@ RUN pnpm prisma generate
 # DATABASE_URL factice : le build ne doit pas dépendre de la base.
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm build
 
-FROM base AS run
+# Outils nécessaires au démarrage uniquement (migrations + seed), aux versions de package.json.
+FROM node:25-alpine AS tools
+WORKDIR /tools
+COPY package.json ./app-package.json
+RUN node -e ' \
+  const p = require("./app-package.json"); \
+  const all = { ...p.dependencies, ...p.devDependencies }; \
+  const keep = ["prisma", "tsx", "dotenv", "@prisma/client", "@prisma/adapter-pg", "pg"]; \
+  const deps = Object.fromEntries(keep.map((k) => [k, all[k]])); \
+  require("fs").writeFileSync("package.json", JSON.stringify({ name: "tools", private: true, dependencies: deps })); \
+' && npm install --omit=dev --no-audit --no-fund && npm cache clean --force
+
+FROM node:25-alpine AS run
+WORKDIR /app
 # Version exposée par /health, fournie par le pipeline (SHA du commit).
 ARG APP_VERSION=dev
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 APP_VERSION=$APP_VERSION
-COPY --from=build /app /app
+# Serveur Next autonome (inclut seulement les dépendances utilisées).
+COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/.next/static ./.next/static
+COPY --from=build /app/public ./public
+# Migrations et seed : dossier séparé de /app, avec ses propres node_modules.
+COPY --from=tools /tools/node_modules /tools/node_modules
+COPY --from=build /app/prisma /tools/prisma
+COPY --from=build /app/prisma.config.ts /tools/prisma.config.ts
+COPY --from=build /app/src/generated /tools/src/generated
+COPY --from=build /app/src/lib/password.ts /tools/src/lib/password.ts
+ENV PATH=/tools/node_modules/.bin:$PATH
 EXPOSE 3000
 # Migrations (idempotentes) puis seed (fabmanager + machines, idempotent) puis serveur.
-CMD ["sh", "-c", "pnpm prisma migrate deploy && pnpm prisma db seed && pnpm start"]
+CMD ["sh", "-c", "cd /tools && prisma migrate deploy && prisma db seed && cd /app && node server.js"]
