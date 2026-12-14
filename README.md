@@ -1,6 +1,10 @@
-# Fabio — back-office
+# Fabio : back-office
 
-Back-office Next.js du compagnon de fablab Fabio : API (applis mobile et landing, worker) et écrans du fabmanager. PostgreSQL via Prisma. Voir `../docs/` pour le cadrage.
+Back-office Next.js du compagnon de fablab Fabio : API (applis mobile et landing, worker) et écrans du fabmanager. PostgreSQL via Prisma. Le cadrage commun aux quatre dépôts est dans [docs/PROJET.md](docs/PROJET.md).
+
+> **Étape du parcours :** BUT MMI, 3e année (semestre 5, novembre-décembre 2026), en parallèle de mon alternance. SAÉ « IoT connecté » de l'IUT Clermont Auvergne, réalisée en solo en trois semaines.
+
+Les autres dépôts du projet : [fabio-mobile](https://github.com/makolodz/fabio-mobile) (appli Expo), [fabio-worker](https://github.com/makolodz/fabio-worker) (terminal IoT sur le Raspberry Pi) et [landing](https://github.com/makolodz/landing) (site vitrine, en ligne sur [fabio.maxiko.fr](https://fabio.maxiko.fr)).
 
 ## Démarrer en local
 
