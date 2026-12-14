@@ -1,5 +1,5 @@
 # Back-office Fabio (Next.js + Prisma) pour Coolify.
-FROM node:25-alpine AS base
+FROM node:26-alpine AS base
 # Node 24+ n'embarque plus corepack : on l'installe (il lit packageManager dans package.json).
 RUN npm install -g --force corepack && corepack enable
 WORKDIR /app
@@ -15,7 +15,7 @@ RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm build
 RUN pnpm exec esbuild prisma/seed.ts --bundle --platform=node --format=esm --banner:js="import{createRequire}from'node:module';const require=createRequire(import.meta.url);" --outfile=/app/seed.mjs
 
 # CLI Prisma pour les migrations au démarrage, à la version de package.json.
-FROM node:25-alpine AS tools
+FROM node:26-alpine AS tools
 WORKDIR /tools
 COPY package.json ./app-package.json
 RUN node -e ' \
@@ -26,7 +26,7 @@ RUN node -e ' \
   require("fs").writeFileSync("package.json", JSON.stringify({ name: "tools", private: true, dependencies: deps })); \
 ' && npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 
-FROM node:25-alpine AS run
+FROM node:26-alpine AS run
 WORKDIR /app
 # Version exposée par /health, fournie par le pipeline (SHA du commit).
 ARG APP_VERSION=dev
