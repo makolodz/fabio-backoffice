@@ -14,7 +14,7 @@ RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm build
 # Seed compilé en un seul fichier JS (client Prisma, adapter et pg inclus) : pas besoin de tsx au runtime.
 RUN pnpm exec esbuild prisma/seed.ts --bundle --platform=node --format=esm --banner:js="import{createRequire}from'node:module';const require=createRequire(import.meta.url);" --outfile=/app/seed.mjs
 
-# CLI Prisma pour les migrations au démarrage, à la version de package.json.
+# CLI Prisma pour l'image de migration, à la version de package.json.
 FROM node:25-alpine AS tools
 WORKDIR /tools
 COPY package.json ./app-package.json
@@ -26,6 +26,19 @@ RUN node -e ' \
   require("fs").writeFileSync("package.json", JSON.stringify({ name: "tools", private: true, dependencies: deps })); \
 ' && npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 
+# Image de migration : à lancer AVANT chaque déploiement qui change le schéma
+# (docker run --rm -e DATABASE_URL=... -e SEED_FABMANAGER_EMAIL=... -e SEED_FABMANAGER_PASSWORD=... <image>:migrate)
+FROM node:25-alpine AS migrate
+WORKDIR /tools
+COPY --from=tools /tools/node_modules ./node_modules
+COPY --from=build /app/prisma ./prisma
+COPY --from=build /app/prisma.config.ts ./prisma.config.ts
+COPY --from=build /app/seed.mjs ./seed.mjs
+ENV PATH=/tools/node_modules/.bin:$PATH
+# Migrations (idempotentes) puis seed (fabmanager + machines, idempotent).
+CMD ["sh", "-c", "prisma migrate deploy && node seed.mjs"]
+
+# Image de l'application (dernière étape = cible par défaut). Ne migre pas la base.
 FROM node:25-alpine AS run
 WORKDIR /app
 # Version exposée par /health, fournie par le pipeline (SHA du commit).
@@ -35,12 +48,5 @@ ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 APP_VERSION=$APP_VERSION
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
-# Migrations (CLI Prisma) et seed (fichier compilé) : dossier séparé de /app.
-COPY --from=tools /tools/node_modules /tools/node_modules
-COPY --from=build /app/prisma /tools/prisma
-COPY --from=build /app/prisma.config.ts /tools/prisma.config.ts
-COPY --from=build /app/seed.mjs /tools/seed.mjs
-ENV PATH=/tools/node_modules/.bin:$PATH
 EXPOSE 3000
-# Migrations (idempotentes) puis seed (fabmanager + machines, idempotent) puis serveur.
-CMD ["sh", "-c", "cd /tools && prisma migrate deploy && node seed.mjs && cd /app && node server.js"]
+CMD ["node", "server.js"]
